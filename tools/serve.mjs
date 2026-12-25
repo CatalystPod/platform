@@ -1,0 +1,4 @@
+// Tiny static server for local preview: node tools/serve.mjs [port]
+import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), T = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', webp: 'image/webp', woff2: 'font/woff2' }, port = +process.argv[2] || 4173;
+http.createServer((q, r) => { const p = path.join(root, decodeURIComponent(q.url.split('?')[0])), f = p.endsWith(path.sep) ? p + 'index.html' : p; if (!f.startsWith(root + path.sep)) { r.writeHead(403); return r.end(); } fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': T[f.split('.').pop()] || 'application/octet-stream' }); r.end(e ? 'Not found' : b); }); }).listen(port, () => console.log(`http://localhost:${port}/`));
