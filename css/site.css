@@ -316,3 +316,12 @@ details>div{padding:0 0 26px;max-width:44em;display:grid;gap:12px}
 @media(max-width:700px){.pair{grid-template-columns:minmax(0,1fr)}}
 button.vlab,span.vlab{background:var(--bg)}
 .line>a:not(:first-child)::before{background:linear-gradient(0deg,#0d0e0ff2 14%,#0d0e0fb3 36%,#0d0e0f00 66%)}.line>a:not(:first-child) div{justify-content:flex-end}.line>a:not(:first-child) .more{margin-top:6px}
+@media(max-width:600px){
+.spec>li[style],.spec>div[style]{grid-template-columns:minmax(0,1fr)!important;gap:6px}
+.seg[aria-label="Deployment step"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}.seg[aria-label="Deployment step"] button{min-height:48px;padding:6px 8px;line-height:1.2;border-bottom:1px solid var(--line)}
+.sect text{font-size:44px}
+.vwrap:not(.fill):not(.lab)>div,.vwrap:not(.fill):not(.lab)>.viewer,.vwrap:not(.fill):not(.lab) .viewer{height:340px}
+table.wl{min-width:0!important;display:block}table.wl thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}table.wl tbody{display:block}table.wl tr{display:block;padding:18px 0;border-bottom:1px solid var(--line)}
+table.wl th,table.wl td{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px;padding:5px 0;border:0;font-size:15px}table.wl th[scope=row]{display:block;font-size:19px;padding-bottom:8px}
+table.wl td::before{color:var(--mute);font-size:14px}table.wl td:nth-child(2)::before{content:"Usually limited by"}table.wl td:nth-child(3)::before{content:"Layout to start from"}table.wl td:nth-child(4)::before{content:"If the link fails"}
+}
