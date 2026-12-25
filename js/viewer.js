@@ -21,6 +21,13 @@ export const LABELS = {
     in: [['payload 1', 'Compute payload'], ['storage 1', 'Radiation-tolerant storage'], ['shield front 1', 'Layered shielding'], ['radiator zenith', 'Thermal radiator'], ['service bus', 'Service bus'], ['thermal loop', 'Thermal loop'], ['battery', 'Energy storage']],
   },
 };
+// thin or scattered parts: move the label point from the middle of the bounds onto the part itself
+const LOOSE = new Set(['communications', 'subsea power', 'subsea fiber', 'service connections', 'fiber entry', 'recovery', 'support frame']);
+function snap(g) {
+  if (g.userData.snapped) return; const c = new THREE.Vector3(...g.userData.center), v = new THREE.Vector3(); let best = Infinity, at = null;
+  for (const m of g.children) if (m.isMesh) { m.updateMatrix(); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrix); const d = v.distanceToSquared(c); if (d < best) { best = d; at = v.toArray(); } } }
+  if (at) g.userData.center = at; g.userData.snapped = true;
+}
 const VIEWDIR = { earth: [0.56, 0.27, 0.94], ocean: [0.62, 0.24, 0.95], space: [0.62, 0.34, 0.95] };
 
 let envTex;
@@ -81,10 +88,10 @@ export class Viewer {
     const e = this.goal.explode; if (e) { const k = this.env === 'earth' ? [1.6, 2.4, 2.7] : this.env === 'ocean' ? [2.6, 1.6, 2.7] : [2.0, 1.2, 1.4]; b.expandByVector(new THREE.Vector3(k[0] * e, 0, k[2] * e)); b.max.y += k[1] * e; if (this.env !== 'earth') b.min.y -= k[1] * 0.5 * e; } return b;
   }
   frame(reset) {
-    if (!this.r) return; const b = this.focusBox(), t = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()); const dir = reset || !this.dist ? new THREE.Vector3(...VIEWDIR[this.env]).add(new THREE.Vector3(0, this.goal.explode * (this.env === 'space' ? 0.1 : 0.34), 0)).normalize() : this.cam.position.clone().sub(this.ctl.target).normalize();
+    if (!this.r) return; const e = this.goal.explode, b = this.focusBox(), t = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()); const dir = reset || !this.dist ? new THREE.Vector3(...VIEWDIR[this.env]).add(new THREE.Vector3(0, this.goal.explode * (this.env === 'space' ? 0.1 : 0.34), 0)).normalize() : this.cam.position.clone().sub(this.ctl.target).normalize();
     const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), up = dir.clone().cross(right), half = v => (Math.abs(v.x) * s.x + Math.abs(v.y) * s.y + Math.abs(v.z) * s.z) / 2;
     const tan = Math.tan((this.cam.fov * Math.PI) / 360), asp = this.cam.aspect, wide = this.host.clientWidth > 700 && this.labs?.length ? 1.3 : 1.06;
-    const d = Math.max((half(up) * 1.06) / tan, (half(right) * wide) / (tan * asp)) + half(dir) * 0.45; this.dist = d * this.o.pad; const a = this.cam.position.clone(), ta = this.ctl.target.clone(), z = t.clone().addScaledVector(dir, this.dist);
+    const d = Math.max((half(up) * 1.06) / tan, (half(right) * wide) / (tan * asp)) + half(dir) * 0.45; this.dist = d * this.o.pad * (e ? 1.05 : this.labs?.length ? 1 : this.env === 'earth' && ((this.o.opts?.count || 1) > 1 || this.o.opts?.size === 40) ? 1.07 : this.host.clientWidth < 700 ? 1 : { earth: 0.97, ocean: 0.94, space: 0.84 }[this.env]); const a = this.cam.position.clone(), ta = this.ctl.target.clone(), z = t.clone().addScaledVector(dir, this.dist);
     if (calm() || !this.framed) { this.cam.position.copy(z); this.ctl.target.copy(t); this.framed = true; } else this.fly = { a, z, ta, t, k: 0 }; this.kick();
   }
   set(k, v) { this.goal[k] = v; if (calm()) { this.val[k] = v; this.apply(); } this.kick(); }
@@ -107,7 +114,7 @@ export class Viewer {
   setLabels(set) {
     this.o.labels = set; if (!this.r) return; this.lay.innerHTML = ''; this.svg.innerHTML = ''; this.labs = []; this.dimsEl = [];
     const defs = Array.isArray(set) ? set : set ? LABELS[this.env][set] : [];
-    for (const [name, text] of defs) { const g = this.parts.find(p => p.name === name && p.userData.prim); if (!g || !g.userData.center) continue; const b = document.createElement(this.o.onPick ? 'button' : 'span'); b.className = 'vlab'; b.textContent = text; if (this.o.onPick) { b.type = 'button'; b.onclick = () => this.o.onPick(g.userData.system, name); } this.lay.append(b);
+    for (const [name, text] of defs) { const g = this.parts.find(p => p.name === name && p.userData.prim); if (!g || !g.userData.center) continue; if (LOOSE.has(name)) snap(g); const b = document.createElement(this.o.onPick ? 'button' : 'span'); b.className = 'vlab'; b.textContent = text; if (this.o.onPick) { b.type = 'button'; b.onclick = () => this.o.onPick(g.userData.system, name); } this.lay.append(b);
       const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'), r = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); r.setAttribute('width', 7); r.setAttribute('height', 7); this.svg.append(l, r); this.labs.push({ g, b, l, r, sys: g.userData.system }); }
     if (this.o.dims) this.makeDims(); this.kick();
   }
