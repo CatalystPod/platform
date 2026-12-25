@@ -1,0 +1,114 @@
+/* Catalyst Pod: page and navigation refinements.
+   Loaded after site.css. Every rule is scoped to an existing component class. */
+
+/* ---------- focus ring: follows the section's ink, orange only where it passes contrast ---------- */
+.top{--ink:var(--paper)}
+:focus-visible{outline-color:var(--ink)}
+.opt input:focus-visible+span.o{outline-color:var(--ink)}
+.dark :focus-visible,.graph :focus-visible,.sea :focus-visible,.photo :focus-visible,.hero :focus-visible,.top :focus-visible,.foot :focus-visible,.onpage :focus-visible,.line>a:not(:first-child):focus-visible{outline-color:var(--orange)}
+.photo.light :focus-visible{outline-color:var(--ink)}
+
+/* ---------- header: "you are here" for the Company group ---------- */
+.nav button::after{content:"";position:absolute;left:0;right:0;bottom:7px;height:2px;background:var(--orange);transform:scaleX(0);transform-origin:left;transition:transform .25s var(--ease)}
+.nav button.here::after{transform:scaleX(1)}
+.drop a[aria-current]{color:#ff7a45}
+.drop a[aria-current]::before{content:"";flex:none;width:6px;height:6px;background:var(--orange)}
+.top .btn{white-space:nowrap}
+
+/* ---------- footer: the slogan is a line of text, and the ask is not repeated under a page's own ---------- */
+.foot .h2{font-size:clamp(28px,3.2vw,46px);max-width:11em;font-weight:560;font-stretch:112%;line-height:1.04;letter-spacing:-.022em;text-wrap:balance}
+.foot.no-cta .foot-cta .btn{display:none}
+
+/* ---------- headings that keep the outline in order without changing size ---------- */
+h2.h3{font-size:clamp(21px,1.9vw,27px);line-height:1.18;letter-spacing:-.012em}
+.line h2{font-size:clamp(30px,4vw,60px);letter-spacing:-.02em;line-height:1.04}
+
+/* ---------- product tiles: one cue for "this is a link" ---------- */
+.line>a .more{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
+.line>a:hover .more::after,.line>a:focus-visible .more::after{transform:translateX(4px) rotate(45deg)}
+.line>a:focus-visible{outline-offset:-6px}
+
+/* ---------- what the main action commits to ---------- */
+.hero .hero-note{margin-top:12px;max-width:30em;color:#d6d6d3}
+.photo .hero-note{color:var(--mute);max-width:30em}
+.facts dd a{text-decoration-thickness:1px}
+.facts dd a:hover{text-decoration-thickness:2px}
+
+/* ---------- product pages ---------- */
+.onpage{display:none}
+#v3d{--vh:clamp(440px,44vw,600px)}
+#g3d{--vh:clamp(340px,38vw,520px)}
+.photo.short>img{min-height:0;max-height:520px}
+.siteask{margin-top:clamp(36px,4vw,60px)}
+.family{--bg:var(--paper2);padding-block:clamp(36px,4.4vw,60px)}
+.fam>li{display:block;padding:0}
+.fam a{display:grid;grid-template-columns:clamp(88px,9vw,128px) minmax(0,1fr) auto;gap:8px clamp(16px,2.4vw,32px);align-items:center;padding:14px 0;text-decoration:none}
+.fam img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.fam .stack{gap:6px}
+.fam b{font-weight:600;font-size:clamp(20px,1.7vw,24px);font-stretch:108%;line-height:1.2}
+.fam .tag{white-space:normal}
+.fam a .more{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em;white-space:nowrap}
+.fam a:hover .more::after,.fam a:focus-visible .more::after{transform:translateX(4px) rotate(45deg)}
+
+/* ---------- confirmation: the answer and the takeaway first ---------- */
+.conf-h{padding-top:clamp(104px,9vw,136px);padding-bottom:clamp(36px,4vw,56px)}
+.conf-h .btns{margin:12px 0 6px}
+.conf-next{padding-block:clamp(40px,5vw,72px)}
+.conf-pic{width:100%}
+.conf-pic img{width:100%;height:auto;background:var(--paper2)}
+.conf-sum{padding-top:0}
+.sumd{width:100%;border:0}
+.sumd>summary{padding:8px 40px 12px 0;font-size:inherit}
+.sumd:not([open])>summary{border-bottom:1px solid var(--line)}
+
+@media(max-width:820px){
+ /* the footer block and the page's own closing band would stack two asks */
+ .foot.no-cta .foot-cta{display:none}
+ .foot.no-cta{padding-top:40px}
+
+ .hero .hero-note{order:2;margin-top:8px;font-size:13px}
+
+ /* jump row under the product hero */
+ .onpage{display:block;background:var(--black);color:var(--paper);--ink:var(--paper);border-bottom:1px solid #f1eee733}
+ .onpage .wrap{display:flex;flex-wrap:wrap;gap:0 22px;padding-block:6px}
+ .onpage button{background:none;border:0;padding:0;min-height:44px;font-size:15px;font-weight:540;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
+
+ /* specification rows: name and status on one line, description beneath */
+ dl.spec>div:has(>dd.tag){grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:14px 0}
+ dl.spec>div:has(>dd.tag)>dd.tag{grid-area:1/2;justify-self:end}
+ dl.spec>div:has(>dd.tag)>dd:not(.tag){grid-column:1/-1}
+
+ #v3d{--vh:330px}
+ #explore,#fits+.band{padding-top:48px}
+ #explore{padding-bottom:48px}
+ #g3d{--vh:300px}
+ .photo.short>img{max-height:none}
+ .photo.low.short:not(.tall)>img{aspect-ratio:16/9}
+ /* detail pictures stay side by side so the page does not grow by two screens */
+ .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pair img{aspect-ratio:1}
+ .pair figcaption{padding:10px 18px}
+ ul.spec>li{padding:13px 0}
+ .fam a{grid-template-columns:96px minmax(0,1fr);align-items:start}
+ .fam a .more{grid-column:2;min-height:32px}
+
+ /* sliders fill the row and get a thumb a finger can hold */
+ .range{width:100%;flex-wrap:wrap;gap:4px 14px}
+ .range input[type=range].h{flex:1 1 180px;width:auto;min-width:0}
+ input[type=range].h::-webkit-slider-thumb{width:28px;height:32px}
+ input[type=range].h::-moz-range-thumb{width:28px;height:32px}
+
+ /* technology: all seven choices visible, model short enough to share the screen with its text */
+ .syslist{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;overflow:visible}
+ .syslist button{width:100%;white-space:normal;font-size:17px;min-height:48px;padding:10px 0;line-height:1.2}
+ .syslist button:first-child{grid-column:1/-1}
+ .syslist button[aria-pressed=true]::before{width:10px;height:10px;margin-right:8px}
+ #t3d{--vh:340px!important}
+
+ /* solutions: compact chooser so the detail starts on the same screen */
+ .pick .names{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:stretch}
+ .pick .names button{font-size:16px;min-height:48px;padding:8px 0;font-stretch:100%;line-height:1.2}
+
+ .conf-h{padding-top:92px}
+ .conf-h .btns .btn{flex:1 1 auto}
+}

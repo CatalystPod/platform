@@ -84,7 +84,7 @@ export class Viewer {
     this.setLabels(this.o.labels); this.applyMats(); this.apply(); this.resize(); this.frame(refit);
   }
   focusBox() { // frame the subject, not every trailing cable
-    const b = this.bb.clone(); if (this.env === 'ocean') { b.min.x = Math.max(b.min.x, -(this.model.userData.L / 2 + 3)); }
+    const b = this.bb.clone(); if (this.env === 'ocean') { b.min.x = Math.max(b.min.x, -(this.model.userData.L / 2 + 3)); if (this.o.opts?.rov) b.max.y = Math.min(b.max.y, 4.8); } // the vehicle's tether may leave the frame
     const e = this.goal.explode; if (e) { const k = this.env === 'earth' ? [1.6, 2.4, 2.7] : this.env === 'ocean' ? [2.6, 1.6, 2.7] : [2.0, 1.2, 1.4]; b.expandByVector(new THREE.Vector3(k[0] * e, 0, k[2] * e)); b.max.y += k[1] * e; if (this.env !== 'earth') b.min.y -= k[1] * 0.5 * e; } return b;
   }
   frame(reset) {
@@ -112,10 +112,14 @@ export class Viewer {
   }
   bgColor() { let e = this.host; while (e) { const c = getComputedStyle(e).backgroundColor; if (c && c !== 'rgba(0, 0, 0, 0)') return c; e = e.parentElement; } return '#fff'; }
   setLabels(set) {
-    this.o.labels = set; if (!this.r) return; this.lay.innerHTML = ''; this.svg.innerHTML = ''; this.labs = []; this.dimsEl = [];
+    this.o.labels = set; if (!this.r) return; this.lay.innerHTML = ''; this.svg.innerHTML = ''; this.labs = []; this.dimsEl = []; this.keyEl?.remove(); this.keyEl = null;
     const defs = Array.isArray(set) ? set : set ? LABELS[this.env][set] : [];
     for (const [name, text] of defs) { const g = this.parts.find(p => p.name === name && p.userData.prim); if (!g || !g.userData.center) continue; if (LOOSE.has(name)) snap(g); const b = document.createElement(this.o.onPick ? 'button' : 'span'); b.className = 'vlab'; b.textContent = text; if (this.o.onPick) { b.type = 'button'; b.onclick = () => this.o.onPick(g.userData.system, name); } this.lay.append(b);
-      const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'), r = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); r.setAttribute('width', 7); r.setAttribute('height', 7); this.svg.append(l, r); this.labs.push({ g, b, l, r, sys: g.userData.system }); }
+      const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'), r = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); const t = document.createElementNS('http://www.w3.org/2000/svg', 'text'); t.setAttribute('text-anchor', 'middle'); t.style.display = 'none'; this.svg.append(l, r, t); this.labs.push({ g, b, l, r, t, text, name, sys: g.userData.system }); }
+    if (this.labs.length) { // narrow screens: numbered markers on the model and a key list under it
+      const k = (this.keyEl = document.createElement('ol')); k.className = 'vkey'; k.hidden = true; k.setAttribute('aria-label', 'Parts shown in the model');
+      this.labs.forEach((q, i) => { q.t.textContent = i + 1; const li = (q.li = document.createElement('li')), n = document.createElement('span'); n.className = 'n'; n.textContent = i + 1; if (this.o.onPick) { const b = document.createElement('button'); b.type = 'button'; b.append(n, q.text); b.onclick = () => this.o.onPick(q.sys, q.name); li.append(b); } else li.append(n, q.text); k.append(li); });
+      this.host.after(k); }
     if (this.o.dims) this.makeDims(); this.kick();
   }
   makeDims() { // overall dimension lines; only ISO container sizes are published numbers
@@ -133,10 +137,13 @@ export class Viewer {
     this.ctl.update(); this.r.render(this.scene, this.cam); this.place(); if (go) this.kick();
   }
   place() {
-    const W = this.w, H = this.h, v = new THREE.Vector3(), show = W > 640 && this.labs; const pr = p => { v.copy(p).project(this.cam); return [(v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H]; };
-    const L = [], R = []; for (const q of this.labs || []) { const on = show && (!this.iso || q.sys === this.iso); q.b.style.display = q.l.style.display = q.r.style.display = on ? '' : 'none'; if (!on) continue; const c = q.g.localToWorld(new THREE.Vector3(...q.g.userData.center)); [q.x, q.y] = pr(c); (q.x < W / 2 ? L : R).push(q); }
+    const W = this.w, H = this.h, v = new THREE.Vector3(), narrow = W <= 640; const pr = p => { v.copy(p).project(this.cam); return [(v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H]; };
+    if (this.keyEl && this.keyEl.hidden !== !narrow) this.keyEl.hidden = !narrow;
+    const L = [], R = [], N = []; for (const q of this.labs || []) { const on = !this.iso || q.sys === this.iso; q.b.style.display = q.l.style.display = on && !narrow ? '' : 'none'; q.r.style.display = on ? '' : 'none'; q.t.style.display = on && narrow ? '' : 'none'; if (q.li) q.li.hidden = !on; if (!on) continue; const c = q.g.localToWorld(new THREE.Vector3(...q.g.userData.center)); [q.x, q.y] = pr(c); if (narrow) N.push(q); else (q.x < W / 2 ? L : R).push(q); }
+    // narrow: a numbered square on each part, nudged apart where two would overlap. They are not controls; the key list is.
+    N.sort((a, b) => a.y - b.y); N.forEach((q, i) => { const x = Math.min(W - 12, Math.max(12, q.x)); let y = Math.min(H - 12, Math.max(12, q.y)); for (let j = 0; j < i; j++) if (Math.abs(N[j].mx - x) < 22 && Math.abs(N[j].my - y) < 22) y = N[j].my + 22; q.mx = x; q.my = y; q.r.setAttribute('width', 20); q.r.setAttribute('height', 20); q.r.setAttribute('x', x - 10); q.r.setAttribute('y', y - 10); q.t.setAttribute('x', x); q.t.setAttribute('y', y + 4.5); });
     const bal = (a, b) => { while (a.length > b.length + 1) { a.sort((p, q) => Math.abs(p.x - W / 2) - Math.abs(q.x - W / 2)); b.push(a.shift()); } }; bal(L, R); bal(R, L);
-    for (const [arr, left] of [[L, 1], [R, 0]]) { arr.sort((a, b) => a.y - b.y); let y = this.o.top || 28; const need = 38; arr.forEach((q, i) => { let ty = Math.max(y, Math.min(q.y - 10, H - 60 - (arr.length - 1 - i) * need)); y = ty + need; const bw = (q.bw ||= q.b.offsetWidth), bx = left ? (this.o.side || 28) : W - bw - (this.o.sideR || 64); q.b.style.transform = `translate(${bx}px,${ty - 16}px)`; const ex = left ? bx + bw + 6 : bx - 6; q.l.setAttribute('x1', ex); q.l.setAttribute('y1', ty + 1); q.l.setAttribute('x2', q.x); q.l.setAttribute('y2', q.y); q.r.setAttribute('x', q.x - 3.5); q.r.setAttribute('y', q.y - 3.5); }); }
+    for (const [arr, left] of [[L, 1], [R, 0]]) { arr.sort((a, b) => a.y - b.y); let y = this.o.top || 28; const need = 38; arr.forEach((q, i) => { let ty = Math.max(y, Math.min(q.y - 10, H - 60 - (arr.length - 1 - i) * need)); y = ty + need; const bw = (q.bw ||= q.b.offsetWidth), bx = left ? (this.o.side || 28) : W - bw - (this.o.sideR || 64); q.b.style.transform = `translate(${bx}px,${ty - 16}px)`; const ex = left ? bx + bw + 6 : bx - 6; q.l.setAttribute('x1', ex); q.l.setAttribute('y1', ty + 1); q.l.setAttribute('x2', q.x); q.l.setAttribute('y2', q.y); q.r.setAttribute('width', 7); q.r.setAttribute('height', 7); q.r.setAttribute('x', q.x - 3.5); q.r.setAttribute('y', q.y - 3.5); }); }
     for (const d of this.dimsEl || []) { const [x, y] = pr(d.p); d.s.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; }
   }
   snapshot(w = 1600, h = 900, bg = '#f1eee7') { // clean product image for the project brief
@@ -144,7 +151,7 @@ export class Viewer {
     this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.labs = []; this.framed = false; this.cam.updateProjectionMatrix(); this.frame(true); this.cam.lookAt(this.ctl.target); this.cam.updateMatrixWorld(); this.scene.background = new THREE.Color(bg); this.r.render(this.scene, this.cam); const u = document.createElement('canvas'); u.width = w; u.height = h; u.getContext('2d').drawImage(this.r.domElement, 0, 0);
     this.scene.background = null; this.r.setPixelRatio(pr); this.r.setSize(cw, ch, false); this.cam.copy(old); this.cam.updateProjectionMatrix(); this.ctl.target.copy(tgt); this.dist = dist; this.framed = fr; this.labs = labs; this.kick(); return u;
   }
-  destroy() { this.dead = true; this.io.disconnect(); this.ro?.disconnect(); cancelAnimationFrame(this.raf); if (this.r) { this.ctl.dispose(); this.model?.traverse(m => m.geometry?.dispose()); this.scene.environment?.dispose(); this.r.dispose(); this.r.forceContextLoss(); } this.host.innerHTML = ''; }
+  destroy() { this.dead = true; this.keyEl?.remove(); this.io.disconnect(); this.ro?.disconnect(); cancelAnimationFrame(this.raf); if (this.r) { this.ctl.dispose(); this.model?.traverse(m => m.geometry?.dispose()); this.scene.environment?.dispose(); this.r.dispose(); this.r.forceContextLoss(); } this.host.innerHTML = ''; }
 }
 
 // Exterior / Cutaway / Exploded / Drawing controls, shared by product pages and the configurator.

@@ -2,3 +2,5 @@ node_modules/
 __pycache__/
 *.pyc
 test-results/
+tools/render/data/
+tools/render/out/

@@ -7,19 +7,20 @@ uniform sampler2D E,O,S; uniform vec2 res,mouse; uniform float p,t,ar; varying v
 float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(q);q=mat2(1.6,1.2,-1.2,1.6)*q+7.;a*=.5;}return s;}
-vec2 cover(vec2 u){float a=res.x/res.y;if(ar<1.){vec2 q=a>ar?vec2(u.x,1.-(1.-u.y)*ar/a):vec2(u.x,u.y*ar/a+.07);return (q-.5)/1.035+.5+mouse;} vec2 c=u-.5;if(a>ar)c.y*=ar/a;else{c.x*=a/ar;c.x+=(1.-a/ar)*.42;}return c/1.035+.5+mouse;}
+// o: how far a portrait plate sits above the bottom edge, so the product clears the buttons
+vec2 cover(vec2 u,float o){float a=res.x/res.y;if(ar<1.){vec2 q=a>ar?vec2(u.x,1.-(1.-u.y)*ar/a):vec2(u.x,u.y*ar/a-o);return (q-.5)/1.035+.5+mouse;} vec2 c=u-.5;if(a>ar)c.y*=ar/a;else{c.x*=a/ar;c.x+=(1.-a/ar)*.42;}return c/1.035+.5+mouse;}
 vec2 mir(vec2 u){return 1.-abs(1.-mod(u,2.));}
-vec3 T(sampler2D s,vec2 u){vec2 c=cover(u);if(ar<1.)c.y=min(c.y,.994);return texture2D(s,mir(c)).rgb;}
+vec3 T(sampler2D s,vec2 u,float o){vec2 c=cover(u,o);if(ar<1.)c.y=min(c.y,.994);return texture2D(s,mir(c)).rgb;}
 void main(){
  vec2 u=v; float A=res.x/res.y; vec3 c;
  if(p<=0.){
   float d=-p, m=d*(1.-d)*4.;
   float line=mix(-.12,1.14,d)+ (sin(u.x*A*3.1+t*1.3)*.018+sin(u.x*A*7.3-t*2.1)*.007+(n(vec2(u.x*A*5.,t*.9))-.5)*.05)*(.35+m);
-  vec3 a=T(E,u+vec2(0.,-d*.22));
+  vec3 a=T(E,u+vec2(0.,-d*.22),.13);
   float under=line-u.y; // >0 below the surface
   vec2 w=vec2(sin(u.y*24.+t*2.2)+sin(u.x*17.-t*1.6),cos(u.x*21.+t*1.9))*.0042*(1.-d)*(.5+m);
   vec2 lens=vec2(0.,exp(-max(under,0.)*26.)*.09);
-  vec3 b=T(O,u+vec2(0.,(1.-d)*.3)+w+lens);
+  vec3 b=T(O,u+vec2(0.,(1.-d)*.3)+w+lens,.04);
   b=mix(b,vec3(.05,.33,.42)*(.75+.6*u.y),(1.-d)*.6);
   if(d>.02){ // drifting particulate and slow shafts of light
    float sh=fbm(vec2((u.x+u.y*.35)*A*4.+t*.05,t*.07)); b+=vec3(.05,.16,.19)*smoothstep(.45,.85,sh)*pow(u.y,1.6)*.8;
@@ -30,9 +31,9 @@ void main(){
   c=mix(c,vec3(.80,.93,.94),men*.55); c*=1.-.35*exp(-max(under,0.)*60.)*s*smoothstep(0.,.08,d)*(1.-smoothstep(.9,1.,d))*step(0.0035,under);
  } else {
   float e=p, rise=e*e*(3.-2.*e);
-  vec2 q=u+vec2(0.,rise*1.05); vec3 a=q.y<.97?T(E,q):T(E,vec2(u.x,.97)); 
+  vec2 q=u+vec2(0.,rise*1.05); vec3 a=q.y<.97?T(E,q,.13):T(E,vec2(u.x,.97),.13);
   vec3 sky=mix(a,mix(vec3(.30,.42,.60),vec3(.02,.05,.12),smoothstep(.2,.7,e)),smoothstep(.15,.5,e));
-  vec3 b=T(S,u-vec2(0.,(1.-rise)*.55));
+  vec3 b=T(S,u-vec2(0.,(1.-rise)*.55),.04);
   float cut=smoothstep(.52,.72,e); c=mix(sky,b,cut);
   float k=smoothstep(.06,.36,e)*(1.-smoothstep(.52,.86,e));
   vec2 g=vec2(u.x*A*1.5,u.y*1.5+e*7.); float f=fbm(g+fbm(g*1.7+t*.03)*.9); float cl=smoothstep(.62-.52*k,1.02-.52*k,f+.18*k);
@@ -79,9 +80,12 @@ export function mountHero(root, onArrive) {
   }
   const kick = () => { if (!raf && !dead) raf = requestAnimationFrame(frame); };
   try { cv.style.opacity = 0; if (!calm() && initGL()) loadTex(); } catch (e) { gl = null; console.warn('Hero shader unavailable, using still images.', e); }
-  const go = v => { from = p; target = v; if (calm() || !gl) { p = v; dur = 0; slider.value = p; arrive(); still(); } else { dur = 1500 + 900 * Math.abs(v - p); t0 = performance.now(); last = t0; } kick(); };
+  const go = (v, ms) => { from = p; target = v; if (calm() || !gl) { p = v; dur = 0; slider.value = p; arrive(); still(); } else { dur = ms || 1500 + 900 * Math.abs(v - p); t0 = performance.now(); last = t0; } kick(); };
   slider.addEventListener('input', () => { dur = 0; p = +slider.value; if (Math.abs(p) < 0.03) p = 0; arrive(); still(); kick(); });
-  slider.addEventListener('change', () => { const v = Math.round(p); if (calm() || !gl) { p = v; slider.value = v; } });
+  // A released drag settles on the nearest environment, so the scene never parks between two.
+  slider.addEventListener('change', () => { const v = Math.round(p); if (v !== p) go(v, 420); });
+  // One key press travels one environment: the fine step is for pointer scrubbing only.
+  slider.addEventListener('keydown', e => { const at = dur ? target : Math.round(p), v = { ArrowUp: at + 1, ArrowRight: at + 1, PageUp: at + 1, ArrowDown: at - 1, ArrowLeft: at - 1, PageDown: at - 1, Home: -1, End: 1 }[e.key]; if (v === undefined) return; e.preventDefault(); const to = Math.max(-1, Math.min(1, v)); if (to !== (dur ? target : p)) go(to); });
   const mv = e => { tx = (e.clientX / innerWidth - 0.5) * 0.012; ty = -(e.clientY / innerHeight - 0.5) * 0.008; }; root.addEventListener('pointermove', mv);
   const io = new IntersectionObserver(([e]) => { vis = e.isIntersecting; if (vis) { last = performance.now(); kick(); } }); io.observe(root);
   const rs = () => { const q = innerWidth / innerHeight < 0.8; if (q !== port) { setPlates(); if (gl) loadTex(); } kick(); }; addEventListener('resize', rs);

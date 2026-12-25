@@ -35,6 +35,7 @@ The suite completes the preorder journey for each environment on desktop and pho
 | `js/configurator.js`, `js/brief.js` | Six-step flow and PDF brief |
 | `js/commerce.js` | Quotation, order and payment adapter |
 | `css/site.css` | Design tokens and components |
+| `css/ux-pages.css`, `css/ux-flow.css` | Page, navigation and configurator refinements |
 | `tools/render/` | Blender pipeline for the still images |
 
 ## Before launch
@@ -46,21 +47,38 @@ The suite completes the preorder journey for each environment on desktop and pho
 
 ## Regenerate the images
 
-Needs Python with `bpy` and `pillow`.
+Needs Python with `bpy`, `numpy`, `scipy`, `h5py` and `pillow`. Export the product geometry first:
 
 ```bash
 node tools/render/export.mjs /tmp/geo
 ```
 
+Download the satellite picture and the elevation data once. This takes about 1.5 GB in `tools/render/data`, which git ignores:
+
 ```bash
-cd tools/render && GEO=/tmp/geo OUT=/tmp/png Q=1 python studio.py earth-studio
+cd tools/render && python orbit.py prepare data && python nature.py prepare data
 ```
+
+Render a shot. `Q` sets size and sample count: below 0.2 for a small preview, 0.6 for the finished images.
+
+```bash
+cd tools/render && GEO=/tmp/geo OUT=/tmp/png Q=0.6 python heroes.py earth
+```
+
+`CROP="x0,y0,x1,y1"` (fractions of the frame) renders one patch at full size. Convert the finished PNG files:
 
 ```bash
 sh tools/images.sh python /tmp/png assets/img
 ```
 
-Shots are defined in `heroes.py`, `studio.py` and `scenes.py`. Run one shot per process. `tools/make-letters.mjs` regenerates the lettering geometry.
+Shots are defined in `heroes.py`, `studio.py` and `scenes.py`. Run one shot per process. `lib.py` holds the product finishes, `nature.py` the landscapes and `orbit.py` the view of Earth. `tools/make-letters.mjs` regenerates the lettering geometry.
+
+## Image sources
+
+The products and scenes are original renderings. Two backgrounds use public data:
+
+- **Earth from orbit and from the Moon:** NOAA GOES-16 full-disk imagery, 16 March 2023, 14:30 UTC, from [NOAA open data on AWS](https://registry.opendata.aws/noaa-goes/).
+- **Mountains:** elevation around Port Valdez, Alaska, from [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). 3DEP (formerly NED) and GMTED2010 terrain data courtesy of the U.S. Geological Survey. ETOPO1 terrain data from the U.S. National Oceanic and Atmospheric Administration. ArcticDEM terrain data created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691 and 1542736.
 
 ## Licenses
 

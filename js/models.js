@@ -354,8 +354,8 @@ export function earthPod(o = {}) {
 
   /* roof equipment */
   const yr = y0 + H, ck = P('dry cooling', 'cooling', [0, 3.6, 0], 'Roof dry coolers');
-  const nC = (o.size === 40 ? 3 : 1) + (o.redundancy ? 1 : 0), cl0 = 2.5, x0 = -L / 2 + 0.75;
-  if (o.cooling !== 'air' || true) for (let k = 0; k < nC; k++) { const len = o.size === 40 ? 2.5 : o.redundancy ? 1.9 : 3.2; dryCooler(ck, x0 + len / 2 + k * (len + 0.12), yr - 0.02, 0, len, 1.95); }
+  const nC = (o.size === 40 ? 3 : 1) + (+o.redundancy || 0), cl0 = 2.5, x0 = -L / 2 + 0.75;
+  if (o.cooling !== 'air' || true) for (let k = 0; k < nC; k++) { const len = o.size === 40 ? (o.redundancy > 1 ? 2.0 : 2.5) : o.redundancy > 1 ? 1.25 : o.redundancy ? 1.9 : 3.2; dryCooler(ck, x0 + len / 2 + k * (len + 0.12), yr - 0.02, 0, len, 1.95); }
   const cm = P('communications', 'comms', [1.4, 3.0, 0], 'Mast and satellite terminal'), mx = L / 2 - 0.42;
   if (o.comms.includes('satellite')) { cm.box('graphite2', 0.4, 0.1, 0.4, mx - 0.35, yr + 0.05, 0.62); cm.cyl('steel', 0.03, 0.3, mx - 0.35, yr + 0.24, 0.62, 'y', 12); cm.box('white', 0.58, 0.04, 0.42, mx - 0.35, yr + 0.42, 0.62, 0.45, 0.4, 0); }
   if (o.comms.includes('cellular') || o.comms.includes('satellite')) {
@@ -473,7 +473,7 @@ export function oceanPod(o = {}) {
     for (const z of [-1, 1]) { fr.pipe('graphite', [[X, 0.42, z * 1.45], [X, cy - 0.15, z * 1.42]], 0.09, 14); fr.pipe('graphite', [[X - 0.75, 0.42, z * 1.45], [X, cy - 0.4, z * 1.42]], 0.05, 10); fr.pipe('graphite', [[X + 0.75, 0.42, z * 1.45], [X, cy - 0.4, z * 1.42]], 0.05, 10); fr.box('titanium', 0.24, 0.3, 0.14, X, cy - 0.1, z * 1.42); }
     fr.box('graphite', 0.2, 0.5, 1.6, X, cy - R - 0.16, 0);
   }
-  for (const x of [-1, 1]) for (const z of [-1, 1]) { fr.box('titanium', 1.3, 0.05, 1.1, x * (L / 2 - 0.1), 0.06, z * 1.75); fr.cyl('graphite', 0.07, 0.34, x * (L / 2 - 0.1), 0.24, z * 1.5, 'y', 14); for (const q of [-1, 1]) fr.box('titanium', 1.2, 0.12, 0.03, x * (L / 2 - 0.1), 0.12, z * 1.75 + q * 0.3); }
+  for (const x of [-1, 1]) for (const z of [-1, 1]) { fr.box('titanium', 1.3 * (o.feet || 1), 0.05, 1.1 * (o.feet || 1), x * (L / 2 - 0.1), 0.06, z * 1.75); fr.cyl('graphite', 0.07, 0.34, x * (L / 2 - 0.1), 0.24, z * 1.5, 'y', 14); for (const q of [-1, 1]) fr.box('titanium', 1.2, 0.12, 0.03, x * (L / 2 - 0.1), 0.12, z * 1.75 + q * 0.3); }
   for (const x of [-0.45, 0.1, 0.5]) fr.box('foil', 0.6, 0.14, 0.14, x * L, 0.62, 1.45); // sacrificial anodes
   const rc = P('recovery', 'ops', [0, 2.8, 0], 'Recovery lift points');
   if (o.recovery) for (const x of [-0.62, 0.62]) { const X = x * L / 2; rc.box('titanium', 0.12, 0.34, 0.4, X, cy + R + 0.14, 0); rc.ring('orange', 0.17, 0.045, X, cy + R + 0.42, 0, 'z', 32, 12); }

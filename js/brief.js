@@ -1,8 +1,12 @@
 // Project brief: drawn page by page on canvas, shown in a dialog, and saved as a PDF.
-import { ENVS, summary, openQuestions } from './data.js';
+import { ENVS, summary, openItems } from './data.js';
 import { $, esc, say } from './util.js';
 const W = 1240, H = 1754, M = 96, INK = '#0d0e0f', MUTE = '#54575a', PAPER = '#fbf9f5', ORG = '#ff5512';
 const F = (w, s, st = 100) => `${w} ${s}px Archivo, Arial, sans-serif`;
+const NOTE = { start: 'Starting value, not confirmed' };
+const CONTACT = [['Name', 'name'], ['Company', 'company'], ['Work email', 'email'], ['Telephone', 'phone'], ['Project description', 'about']];
+const today = () => new Date().toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric' });
+const terms = s => [['Price', 'Not quoted. Pricing is provided only in a written quotation.'], ['Delivery', 'Not quoted. Your timeline is a preference, not a commitment by either party.'], ['Status', s.env === 'earth' ? 'A preorder request is non-binding. No payment has been taken.' : 'Registration of interest in a research program. No product is on sale and no payment has been taken.']];
 export async function pagesFor(s, picture) {
   await document.fonts?.ready; const pages = []; let c, x, y;
   const mark = (px, py, k) => { x.fillStyle = INK; x.beginPath(); [[0, 0], [10, 0], [10, 3], [7.8, 3], [7.8, 2.2], [2.2, 2.2], [2.2, 7.8], [7.8, 7.8], [7.8, 7], [10, 7], [10, 10], [0, 10]].forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](px + a * k, py + b * k)); x.fill(); x.fillStyle = ORG; x.fillRect(px + 4 * k, py + 4 * k, 6 * k, 2 * k); };
@@ -10,20 +14,24 @@ export async function pagesFor(s, picture) {
   const wrap = (t, w) => { const out = []; for (const para of String(t).split('\n')) { let l = ''; for (const word of para.split(' ')) { let cand = l ? l + ' ' + word : word; if (x.measureText(cand).width > w) { if (l) out.push(l); l = word; while (x.measureText(l).width > w) { let k = l.length; while (x.measureText(l.slice(0, k)).width > w) k--; out.push(l.slice(0, k)); l = l.slice(k); } } else l = cand; } out.push(l); } return out; };
   const need = h => { if (y + h > H - 120) page(); };
   const head = t => { need(120); y += 34; x.fillStyle = INK; x.font = F(600, 28); x.fillText(t, M, y); y += 16; x.fillRect(M, y, W - 2 * M, 3); y += 6; };
-  const row = (a, b) => { x.font = F(500, 21); const L = wrap(b, 640); need(L.length * 29 + 24); y += 32; x.font = F(400, 21); x.fillStyle = MUTE; x.fillText(a, M, y); x.font = F(500, 21); x.fillStyle = INK; L.forEach((l, i) => x.fillText(l, M + 400, y + i * 29)); y += (L.length - 1) * 29 + 14; x.fillStyle = '#0d0e0f26'; x.fillRect(M, y, W - 2 * M, 1); };
+  const row = (a, b, c) => { x.font = F(400, 21); const A = wrap(a, 370); x.font = F(500, 21); const L = wrap(b, 640); if (c) { x.font = F(400, 19); L.push(...wrap(c, 640).map(t => [t])); } const n = Math.max(A.length, L.length); need(n * 29 + 24); y += 32; x.font = F(400, 21); x.fillStyle = MUTE; A.forEach((l, i) => x.fillText(l, M, y + i * 29)); L.forEach((l, i) => { const note = Array.isArray(l); x.font = note ? F(400, 19) : F(500, 21); x.fillStyle = note ? MUTE : INK; x.fillText(note ? l[0] : l, M + 400, y + i * 29); }); y += (n - 1) * 29 + 14; x.fillStyle = '#0d0e0f26'; x.fillRect(M, y, W - 2 * M, 1); };
   page(); const E = ENVS[s.env];
-  x.fillStyle = INK; try { x.fontStretch = 'expanded'; } catch { /* optional */ } x.font = F(580, 68); x.fillText(E.name, M - 3, y + 74); try { x.fontStretch = 'normal'; } catch { /* optional */ } y += 112; x.font = F(400, 24); x.fillStyle = MUTE; x.fillText(E.status + '. Prepared ' + new Date().toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric' }) + '.', M, y); y += 28;
+  x.fillStyle = INK; try { x.fontStretch = 'expanded'; } catch { /* optional */ } x.font = F(580, 68); x.fillText(E.name, M - 3, y + 74); try { x.fontStretch = 'normal'; } catch { /* optional */ } y += 112; x.font = F(400, 24); x.fillStyle = MUTE; x.fillText(E.status + '. Prepared ' + today() + '.', M, y); y += 28;
   if (picture) { const w = W - 2 * M, h = Math.round((w * picture.height) / picture.width); x.drawImage(picture, M, y, w, h); y += h + 26; x.font = F(400, 18); x.fillStyle = MUTE; x.fillText('Concept visualization of the requested configuration. Not to scale and not a specification.', M, y); y += 8; }
-  for (const g of summary(s)) { head(g.title); g.rows.forEach(r => row(...r)); y += 18; }
-  head('Outstanding engineering questions'); openQuestions(s).forEach((t, i) => row('Question ' + (i + 1), t)); y += 18;
-  if (s.who.name || s.who.company) { head('Contact'); for (const [a, k] of [['Name', 'name'], ['Company', 'company'], ['Work email', 'email'], ['Telephone', 'phone'], ['Project description', 'about']]) if (s.who[k]) row(a, s.who[k]); y += 18; }
-  head('Commercial terms'); row('Price', 'Not quoted. Pricing is provided only in a written quotation.'); row('Delivery', 'Not quoted. Your timeline is a preference, not a commitment by either party.'); row('Status', s.env === 'earth' ? 'A preorder request is non-binding. No payment has been taken.' : 'Registration of interest in a research program. No product is on sale and no payment has been taken.');
+  for (const g of summary(s)) { head(g.title); g.rows.forEach(r => row(r[0], r[1], NOTE[r[2]?.src])); y += 18; }
+  head('Outstanding engineering questions'); openItems(s).forEach(k => row(k.label, k.text)); y += 18;
+  if (s.who.name || s.who.company) { head('Contact'); for (const [a, k] of CONTACT) if (s.who[k]) row(a, s.who[k]); y += 18; }
+  head('Commercial terms'); terms(s).forEach(r => row(...r));
   pages.forEach((p, i) => { const g = p.getContext('2d'); g.font = F(400, 18); g.fillStyle = MUTE; g.fillText('Prototype document. Requested values come from the customer and are not validated product specifications.', M, H - 60); g.textAlign = 'right'; g.fillText(`${i + 1} / ${pages.length}`, W - M, H - 60); g.textAlign = 'left'; });
   return pages;
 }
+// The same document as the PDF, as plain text: date, reference, answers, open questions, contact and terms.
 export function asText(s) {
-  return [`Catalyst Pod project brief: ${ENVS[s.env].name}`, ENVS[s.env].status, '', ...summary(s).flatMap(g => [g.title, ...g.rows.map(r => `- ${r[0]}: ${r[1]}`), '']), 'Outstanding engineering questions', ...openQuestions(s).map(q => '- ' + q), '', 'No price, delivery date or validated specification is given in this brief.'].join('\n');
+  const who = s.who.name || s.who.company ? ['Contact', ...CONTACT.filter(r => s.who[r[1]]).map(r => `- ${r[0]}: ${s.who[r[1]]}`), ''] : [];
+  return [`Catalyst Pod project brief: ${ENVS[s.env].name}`, `${ENVS[s.env].status}. Prepared ${today()}.`, ...(s.order ? [`Reference: ${s.order.reference} (simulated)`] : []), '', ...summary(s).flatMap(g => [g.title, ...g.rows.map(r => `- ${r[0]}: ${r[1]}${NOTE[r[2]?.src] ? ` (${NOTE[r[2].src].toLowerCase()})` : ''}`), '']), 'Outstanding engineering questions', ...openItems(s).map(k => `- ${k.label}: ${k.text}`), '', ...who, 'Commercial terms', ...terms(s).map(r => `- ${r[0]}: ${r[1]}`), '', 'Prototype document. Requested values come from the customer and are not validated product specifications.'].join('\n');
 }
+// Readable version of the brief for narrow screens, where the page images are too small to read.
+const asHtml = s => `${summary(s).map(g => `<h3>${g.title}</h3><dl class="sum">${g.rows.map(r => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}${NOTE[r[2]?.src] ? ` <span class="small mute src">${NOTE[r[2].src]}</span>` : ''}</dd></div>`).join('')}</dl>`).join('')}<h3>Outstanding engineering questions</h3><dl class="sum">${openItems(s).map(k => `<div><dt>${esc(k.label)}</dt><dd>${esc(k.text)}</dd></div>`).join('')}</dl>${s.who.name || s.who.company ? `<h3>Contact</h3><dl class="sum">${CONTACT.filter(r => s.who[r[1]]).map(r => `<div><dt>${r[0]}</dt><dd>${esc(s.who[r[1]])}</dd></div>`).join('')}</dl>` : ''}<h3>Commercial terms</h3><dl class="sum">${terms(s).map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl>`;
 export function toPdf(pages) { // each page is one JPEG
   const enc = new TextEncoder(), parts = [], off = []; let n = 0; const put = d => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); n += b.length; }; const obj = (i, f) => { off[i] = n; put(`${i} 0 obj\n`); f(); put('\nendobj\n'); };
   put('%PDF-1.4\n'); const N = pages.length, kid = i => 3 + i * 3;
@@ -39,8 +47,10 @@ async function save(blob, filename) {
 }
 export async function openBrief(s, picture) {
   const pages = await pagesFor(s, picture), d = document.createElement('dialog'), opener = document.activeElement; d.setAttribute('aria-labelledby', 'brief-t');
-  d.innerHTML = `<div class="dlg-h"><h2 id="brief-t" style="font-size:24px">Project brief</h2><div class="btns"><button class="btn sm" data-a="pdf">Download PDF</button><button class="btn sm ghost" data-a="copy">Copy as text</button><button class="btn sm ghost" data-a="x">Close</button></div><p class="small" role="status" style="flex-basis:100%"></p></div><div class="pages"></div>`;
-  pages.forEach((p, i) => { const m = new Image(); m.src = p.toDataURL('image/jpeg', 0.85); m.alt = i ? `Brief page ${i + 1}` : esc(`Brief page 1: ${ENVS[s.env].name}`); $('.pages', d).append(m); });
+  const narrow = innerWidth <= 600; d.className = narrow ? 'brief narrow' : 'brief';
+  d.innerHTML = `<div class="dlg-h"><h2 id="brief-t" style="font-size:24px">Project brief</h2><div class="btns"><button type="button" class="btn sm" data-a="pdf">Download PDF</button><button type="button" class="btn sm ghost" data-a="copy">Copy as text</button>${narrow ? '<button type="button" class="btn sm ghost dlg-x" data-a="x" aria-label="Close">×</button>' : '<button type="button" class="btn sm ghost" data-a="x">Close</button>'}</div><p class="small" role="status" style="flex-basis:100%"></p></div><div class="pages"></div>`;
+  pages.forEach((p, i) => { if (narrow && i) return; const m = new Image(); m.src = p.toDataURL('image/jpeg', 0.85); m.alt = i ? `Brief page ${i + 1}` : `Brief page 1: ${ENVS[s.env].name}`; $('.pages', d).append(m); });
+  if (narrow) $('.pages', d).insertAdjacentHTML('beforeend', `<p class="small mute">PDF preview, ${pages.length} page${pages.length > 1 ? 's' : ''}. The same content follows as text.</p><div class="btext">${asHtml(s)}</div>`);
   const note = t => { $('[role=status]', d).textContent = t; say(t); };
   d.addEventListener('click', async e => { const a = e.target.closest('[data-a]')?.dataset.a; if (e.target === d || a === 'x') d.close();
     if (a === 'pdf') { try { await save(toPdf(pages), `catalyst-pod-brief-${s.order?.reference || s.env}.pdf`); note('Brief saved.'); } catch { note('The download did not start here. Use “Copy as text” instead.'); } }
