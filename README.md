@@ -1,6 +1,6 @@
 # Catalyst Pod website
 
-Interactive prototype of the Catalyst Pod site: three product environments, a live 3D product model, a technology page, and a six-step configurator with a downloadable project brief.
+Interactive Catalyst Pod site: three product environments, a live 3D product model, a technology page, and a six-step configurator with a downloadable project brief.
 
 ## Run
 
@@ -14,29 +14,9 @@ Open http://localhost:4173.
 
 ## Deploy on Cloudflare Pages
 
-`npm run build` copies the website, and nothing else, to `dist`. Any static host can serve that folder.
+The production Pages project is `catalystpod-web` and uses Direct Upload via GitHub Actions. Every push to the current production/default branch (`claude/confident-faraday-chzxzu`) builds, tests, and deploys to [catalystpod.com](https://catalystpod.com). The workflow uses a production environment deployment secret. See [request intake operations](server/OPERATIONS.md) for credentials, D1 bindings and database operations.
 
-Connect this repository once:
-
-1. In the Cloudflare dashboard, open **Workers & Pages** and select **Create application**.
-2. Follow the link at the bottom of the page to Cloudflare Pages, then select **Import an existing Git repository** and choose this repository.
-3. Enter these settings and select **Save and Deploy**.
-
-| Setting | Value |
-| --- | --- |
-| Project name | `catalystpod` |
-| Production branch | The branch that should be live |
-| Framework preset | None |
-| Build command | `npm run build` |
-| Build output directory | `dist` |
-
-After that, every push to the production branch goes live, and every other branch gets its own preview address. Add your domain in the project, under **Custom domains**.
-
-To preview the result on Cloudflare's runtime:
-
-```bash
-npm run build && npx wrangler pages dev dist
-```
+`npm run build` creates `dist/`, including the Pages Worker and request API. `node --test tests/requests.test.mjs` tests the real request handler with a local SQLite database. For Cloudflare runtime development use a separate local D1 database and test secrets; never test against real production customer data.
 
 ## Test
 
@@ -46,7 +26,7 @@ With the server running and Playwright installed:
 node tests/journey.mjs earth ocean space earth-m ocean-m space-m site review motion
 ```
 
-The suite completes the preorder journey for each environment on desktop and phone (`-m`), checks validation, the PDF download and the confirmation page, and visits every route at three widths. `review` keeps earlier review findings from coming back: starting points by industry, the header button on product pages, the menu and long project briefs. Names can be run separately and in parallel.
+The suite intercepts the request API with test responses (no real orders or messages are created) and completes the preorder journey for each environment on desktop and phone (`-m`), checks validation, the PDF download and the confirmation page, and visits every route at three widths. `review` keeps earlier review findings from coming back: starting points by industry, the header button on product pages, the menu and long project briefs. Names can be run separately and in parallel.
 
 ## Structure
 
@@ -68,10 +48,10 @@ The suite completes the preorder journey for each environment on desktop and pho
 
 ## Before launch
 
-- **Submissions are simulated.** `js/commerce.js` returns a local reference and sends nothing. Replace its functions with real services. `quote()` can return prices and `payment` can hold a payment provider.
+- **Submissions are persisted in Cloudflare D1.** Review the private request inbox and configure email notification when a verified destination is available. Quote and payment capabilities remain disabled.
 - **No prices, dates or performance figures are published,** because none were supplied. Do not add any without evidence.
 - **Every specification carries a claim label** (`CLAIMS` in `js/util.js`): validated, published standard, engineering target, proposed capability or research concept. Nothing is marked validated today.
-- Add legal entity details, a contact address, a privacy notice and preorder terms.
+- Complete legal entity/contact information, retention policy, and full privacy and preorder terms before scaling intake.
 
 ## Regenerate the images
 
