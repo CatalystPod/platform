@@ -1,19 +1,21 @@
-// Commercial adapter. The interface only calls these four functions, so a real
-// order service, price list and payment provider can replace this file.
-//
-//   quote(config)          -> { status: 'unpriced' | 'priced', lines?, currency?, total? }
-//   submitRequest(payload) -> { reference, simulated, receivedAt }
-//   sendMessage(payload)   -> { simulated }
-//   payment                -> null, or { createSession(reference) } once deposits exist
-//
-// In this prototype nothing leaves the browser.
-const wait = ms => new Promise(r => setTimeout(r, ms));
-const online = () => { if (navigator.onLine === false) throw new Error('You appear to be offline. Your answers are still here: reconnect, then submit again.'); };
-export async function quote() { return { status: 'unpriced' }; }
-export async function submitRequest(p) {
-  await wait(1300); online();
-  const a = crypto.getRandomValues(new Uint8Array(6)), abc = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-  return { reference: `${{ earth: 'CPE', ocean: 'CPO', space: 'CPS' }[p.env]}-${[...a].map(x => abc[x % 32]).join('')}`, simulated: true, receivedAt: new Date().toISOString() };
+// Same-origin request API. No prices or payments are offered.
+export async function quote() { return {status:'unpriced'}; }
+async function send(path,payload) {
+  if(navigator.onLine===false) throw Error('You appear to be offline. Reconnect and try again.');
+  const body=JSON.stringify(payload), digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body))),n=>n.toString(16).padStart(2,'0')).join('');
+  const storeKey='catalyst-request-'+path; let previous;
+  try {previous=JSON.parse(sessionStorage.getItem(storeKey)||'null');} catch{}
+  const key=previous?.digest===digest?previous.key:crypto.randomUUID();
+  try {sessionStorage.setItem(storeKey,JSON.stringify({digest,key}));} catch{}
+  let result;
+  try {result=await fetch(path,{method:'POST',headers:{'content-type':'application/json','idempotency-key':key},body,signal:AbortSignal.timeout(20000)});}
+  catch{throw Error('We could not confirm receipt. Your details are still here. Please retry.');}
+  const data=await result.json().catch(()=>null);
+  if(!result.ok||!data?.reference||data.simulated!==false) throw Error(data?.error||'We could not confirm receipt. Please retry.');
+  return data;
 }
-export async function sendMessage() { await wait(900); online(); return { simulated: true }; }
-export const payment = null;
+export async function submitRequest(s) {
+  return send('/api/preorders',{env:s.env,app:s.app,configuration:s.cfg[s.env],deployment:s.dep[s.env],who:s.who,rfq:!!s.rfq});
+}
+export async function sendMessage(p) {return send('/api/contact',p);}
+export const payment=null;
