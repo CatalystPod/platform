@@ -92,5 +92,4 @@ def sun_in_scene(nadir=(22.5, -73.5), heading=330., C=(0, 1500, -6420)):
     C = np.array(C, float); up = -C / np.linalg.norm(C); la, lo = map(math.radians, nadir); U = np.array([math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo), math.sin(la)]); Ea = np.array([-math.sin(lo), math.cos(lo), 0]); No = np.cross(U, Ea); hd = math.radians(heading)
     f = np.array([0, 1., 0]); f = f - up * (f @ up); f /= np.linalg.norm(f); r = np.cross(f, up); S = sunvec(); s = up * (U @ S) + f * ((No * math.cos(hd) + Ea * math.sin(hd)) @ S) + r * ((Ea * math.cos(hd) - No * math.sin(hd)) @ S)
     return math.degrees(math.asin(s[2])), math.degrees(math.atan2(s[1], s[0]))
-def tonemap(c): return np.clip(1 - np.exp(-c * 2.6), 0, 1) ** (1 / 2.2)
 if __name__ == '__main__' and sys.argv[1:2] == ['prepare']: prepare(sys.argv[2])

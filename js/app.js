@@ -15,20 +15,23 @@ $('#foot').innerHTML = `<div class="wrap"><nav aria-label="Footer"><div class="s
 
 const root = $('#main'), top = $('#top'); let clean = null, now = null, view = null;
 const nav = k => { if (location.hash === '#' + k) route(); else location.hash = k; };
-const closeMenus = () => { document.body.classList.remove('menu-open'); $('.burger').setAttribute('aria-expanded', 'false'); $('#drop').classList.remove('open'); $('.has-drop button').setAttribute('aria-expanded', 'false'); };
+// The page behind the open menu is out of reach for keyboard and screen readers.
+const sheet = on => { document.body.classList.toggle('menu-open', on); root.inert = $('#foot').inert = on; $('.burger').setAttribute('aria-expanded', on); };
+const closeMenus = () => { sheet(false); $('#drop').classList.remove('open'); $('.has-drop button').setAttribute('aria-expanded', 'false'); };
 function route() {
-  const [k, arg] = (location.hash.slice(1) || 'home').split('-'); const key = PAGES[k] ? k : 'home', p = PAGES[key]; closeMenus();
+  const [k, arg] = (location.hash.slice(1) || 'home').split('-'); const key = PAGES[k] ? k : 'home', p = PAGES[key]; closeMenus(); $$('dialog[open]').forEach(d => d.close());
   if (typeof clean === 'function') clean(); clean = null; view?.remove(); view = document.createElement('div'); view.innerHTML = p.html(arg); root.replaceChildren(view); // a fresh node drops the old page's listeners
   document.title = key === 'home' ? 'Catalyst Pod' : `${p.title} | Catalyst Pod`; top.dataset.solid = p.bare ? 1 : ''; $('#foot').hidden = !!p.bare;
-  $$('#top a').forEach(l => (l.getAttribute('href') === '#' + key ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current'))); const pre = $('#pre'), rd = key === 'ocean' || key === 'space'; pre.setAttribute('href', rd ? '#configure-' + key : '#configure'); // the button stays on every page; research programs open on their own product
+  $$('#top a').forEach(l => (l.getAttribute('href') === '#' + key ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current'))); const pre = $('#pre'), own = ['earth', 'ocean', 'space'].includes(key); pre.setAttribute('href', own ? '#configure-' + key : '#configure'); // the button stays on every page; a product page opens its own product
   const co = MORE.some(m => m[0] === key); db.classList.toggle('here', co); $('#co-here').textContent = co ? ' (current section)' : ''; $('#foot').classList.toggle('no-cta', key === 'confirmation' || key === 'contact' || !!view.querySelector(':scope > section.band.graph:last-child'));
   scrollTo({ top: 0, behavior: 'instant' }); solid();
   clean = p.mount?.(view, nav, arg) || null; if (now) { root.focus({ preventScroll: true }); say(document.title); } now = key;
 }
 const solid = () => top.classList.toggle('solid', !!top.dataset.solid || scrollY > 40 || !view?.querySelector('.hero,.photo:first-child,.dark:first-child'));
 addEventListener('scroll', solid, { passive: true }); addEventListener('hashchange', route);
-$('.burger').onclick = e => { const o = document.body.classList.toggle('menu-open'); e.currentTarget.setAttribute('aria-expanded', o); };
+$('.burger').onclick = () => sheet(!document.body.classList.contains('menu-open')); matchMedia('(min-width:1081px)').addEventListener('change', () => closeMenus()); // a turned tablet has no menu button to close it
 const db = $('.has-drop button'); db.onclick = () => { const o = $('#drop').classList.toggle('open'); db.setAttribute('aria-expanded', o); };
+$('.has-drop').addEventListener('focusout', e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) { $('#drop').classList.remove('open'); db.setAttribute('aria-expanded', 'false'); } });
 document.addEventListener('click', e => { if (!e.target.closest('.has-drop')) { $('#drop').classList.remove('open'); db.setAttribute('aria-expanded', 'false'); } const l = e.target.closest('a[href^="#"]'); if (l && l.getAttribute('href') === location.hash) { e.preventDefault(); route(); } if (e.target.closest('[data-skip]')) { e.preventDefault(); root.focus(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = document.body.classList.contains('menu-open'), d = $('#drop').classList.contains('open'); closeMenus(); if (m) $('.burger').focus(); else if (d) db.focus(); } });
 window.claude?.hot?.snapshot?.(() => ({ s: { ...cfg.state }, c: window.__contact || null }));

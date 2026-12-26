@@ -121,6 +121,7 @@ def ground_height(x, y, S, res=None, detail=False):
         if np.max(w) <= 0: continue
         a, b, r1, r2 = cells(x, y, s, seed=seed); R = .20 + .30 * r1; dome = np.sqrt(np.maximum(R * R - a * a, 0)) / s * hh; on = (r2 < G * (1 - thr * .5)) * w * (1 - L * .8); z = z + dome * on; m = (a < R) * on; out['stone'] = np.maximum(out['stone'], m); out['rid'] = np.where(m > .4, r1 * .5 + r2 * .5 / np.maximum(G, .2), out['rid'])
     for mx, my, mr, mh in S.get('mounds', ()): e = np.hypot(x - mx, y - my) - mr; z = z + mh * np.exp(-(np.maximum(np.abs(e) - .15, 0) / (.55 + .5 * (e > 0))) ** 2) * (.55 + .9 * sm(fbm(x * .5 + 2, y * .5 + 6, 3), .30, .65))   # drifts against a round building
+    if snow: z = np.minimum(z, .05 + .35 * np.maximum(d, 0))   # thins out to the slab, so no cut face shows
     lap = np.exp(-(np.maximum(d, 0) / .55) ** 2) * (.05 + .05 * (fbm(x * 1.7 + 3, y * 1.7, 3) - .45)); z = z + lap; z = np.where(d < -.05, -.25, z)
     return (z, out) if detail else z
 def ground_colour(x, y, z, o, S):
@@ -194,7 +195,7 @@ def seabed_height(x, y, res=None, detail=False):
     def ripple(lam, ph): p = (q / lam + w * ph) * 2 * math.pi; s = np.sin(p + .45 * np.sin(p)); return s * .5 + .5 - .25 * np.abs(np.cos(p * .5))
     rp = ripple(.21, 1.9); rl = ripple(1.05, .5); z = z + rl * .022 + rp * .0135 * m * fade(9) * 1.5 + (fbm(x * 7, y * 7, 4) - .47) * .014 * fade(12)
     a, b, r1, r2 = cells(x, y, .42, seed=31); d = a / .42; R = .10 + .16 * r1; on = (r2 < .42) * fade(5); z = z + on * R * .42 * np.exp(-(d / R) ** 2 * 1.6) - on * (R * .55) * np.exp(-(d / (R * .17)) ** 2)   # burrows
-    for fx, fy in FEET: d = np.hypot(x - fx, y - fy); z = z - .10 * np.exp(-(d / .62) ** 2) + .045 * np.exp(-((d - 1.15) / .30) ** 2)
+    for fx, fy in FEET: d = np.hypot(x - fx, y - fy); w = 1 - sm(np.maximum(np.abs(x - fx) - .64, np.abs(y - fy) - .54), 0, .38); z = z * (1 - w) + w * .046 + .045 * np.exp(-((d - 1.15) / .30) ** 2)   # the plates are bedded into the silt
     out = dict(ripple=rp * m, stone=np.zeros_like(x), rid=np.zeros_like(x))
     for s, seed, hh, thr in ((9, 41, .45, .10), (24, 42, .35, .16), (52, 43, .4, .22)):   # shell and stone fragments lying in the silt
         k = fade(s)
@@ -268,10 +269,11 @@ def moon(cam, az):
     r = np.random.default_rng(41); rk = rock_mat('moonrock', '#7b766f', '#4b4844', '#66625d', lichen=0, up=.8, cap=(.25, .85)); protos = [rock_mesh(rk, 240 + i, 6 if Q >= .5 else 5, .9 if i % 3 else .5) for i in range(8)]; free = lambda P: P[(np.abs(P[:, 0]) > 6.8) | (np.abs(P[:, 1]) > 1.6)]
     def field(n, rr, w): A = np.radians(r.uniform(*az, n)); q = np.sqrt(r.uniform(rr[0] ** 2, rr[1] ** 2, n)); P = np.stack([cam[0] + q * np.cos(A), cam[1] + q * np.sin(A)], 1); P = P[r.random(n) < w(P[:, 0], P[:, 1])]; return P[np.abs(np.abs(P[:, 0] - track_x(P[:, 1])) - .82) > .32]
     clump = lambda x, y: sm(fbm(x * .09 + 7, y * .09 + 3, 4), .40, .62); P = field(520, (13, 90), clump); P = P[(np.abs(P[:, 0]) > 8) | (np.abs(P[:, 1]) > 4.5)]; scatter('boulders', protos, *place(P, .16, 1.5, moon_height, 21, 8, .22, 1.7, .3)); scatter('stones', protos, *place(free(field(5200, (6, 40), lambda x, y: .2 + .8 * clump(x, y))), .022, .20, moon_height, 22, 8, .16, 2.4, .5))
-def earth_disc(path, toward, dist=5000, gain=1.0, nadir=(4, -72), heading=205):
-    """the real Earth (same satellite picture as the orbital scenes) as seen from the Moon, 1.9 degrees across"""
+def earth_disc(path, toward, dist=5000, gain=1.0, nadir=(4, -72), heading=205, sun=None):
+    """the real Earth (same satellite picture as the orbital scenes) as seen from the Moon, 1.9 degrees across. sun = (elevation, azimuth) of the scene's sun: sets the phase"""
     import orbit
     B = orbit.Bands(path, disc=True); d = np.array(toward, float); d /= np.linalg.norm(d); C = d * 362000.; D, px = orbit.rays((0, 0, 0), d, 18 / math.tan(math.radians(1.15)), 420, 420, ss=1); col, hit = orbit.view(B, (0, 0, 0), D, nadir, heading, C=tuple(C), R=6000., pix=px); col = np.nan_to_num(col) * hit[..., None]
+    if sun: b = D @ C; t = b - np.sqrt(np.maximum(6000. ** 2 - (C @ C - b ** 2), 0)); n = (D * t[..., None] - C) / 6000.; e, a = map(math.radians, sun); col = col * sm(n @ np.array([math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)]), -.06, .55)[..., None]
     im = bpy.data.images.new('earth-disc', 420, 420, alpha=False, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; px_ = np.ones((420, 420, 4), np.float32); px_[..., :3] = col * gain; im.pixels.foreach_set(px_[::-1].ravel()); im.update()
     m = bpy.data.materials.new('disc'); m.use_nodes = True; g = N(m.node_tree); g.n.remove(g.n['Principled BSDF']); e = g.add('ShaderNodeEmission'); t = g.add('ShaderNodeTexImage', {'image': im}); g.l.new(g.add('ShaderNodeTexCoord').outputs['UV'], t.inputs[0]); g.l.new(t.outputs[0], e.inputs[0]); g.l.new(e.outputs[0], g.n['Material Output'].inputs[0]); bpy.ops.mesh.primitive_plane_add(size=2 * dist * math.tan(math.radians(1.15))); o = bpy.context.object; o.data.materials.append(m); return o, d
 def cable(points, r, mat, zf=None):

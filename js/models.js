@@ -74,7 +74,8 @@ class Part {
     (this.bins[mat] ||= []).push(g);
     return this;
   }
-  box(mat, w, h, d, x, y, z, rx, ry, rz, c) { return this.add(mat, chamferBox(w, h, d, c), x, y, z, rx, ry, rz); }
+  // Each box is smaller than the last by a hair: two faces in exactly one plane would shadow each other in the renderer.
+  box(mat, w, h, d, x, y, z, rx, ry, rz, c) { const e = Math.min(w, h, d) > 0.02 ? (this.n = ((this.n || 0) + 1) % 13) * 1e-4 : 0; return this.add(mat, chamferBox(w - e, h - e, d - e, c), x, y, z, rx, ry, rz); }
   cyl(mat, r, len, x, y, z, axis = 'y', seg = 24, r2 = r, open = false) {
     const g = new T.CylinderGeometry(r2, r, len, seg, 1, open);
     if (axis === 'x') g.rotateZ(-Math.PI / 2); if (axis === 'z') g.rotateX(Math.PI / 2);
@@ -197,7 +198,7 @@ function tank(p, x, y, z, w = 1.14, cards = 11) { // immersion tank, front faces
     p.box(i % 4 === 1 ? 'ledO' : 'led', 0.012, 0.012, 0.012, cx, 0.88, d / 2 - 0.12, 0, 0, 0, 0.001);
   }
   // open lid
-  p.box('graphite', w, 0.03, d * 0.9, 0, h + 0.4, -d / 2 - 0.02, -1.2, 0, 0); p.cyl('steel', 0.018, w * 0.8, 0, h + 0.05, -d / 2 + 0.03, 'x', 10);
+  p.box('graphite', w, 0.03, d * 0.9, 0, h + 0.425, -d / 2 - 0.055, -Math.PI / 2 - 0.12, 0, 0); p.cyl('steel', 0.018, w * 0.8, 0, h + 0.05, -d / 2 + 0.03, 'x', 10);
   p.box('dark', 0.2, 0.09, 0.02, w / 2 - 0.2, 0.33, d / 2 + 0.006); p.box('ledO', 0.05, 0.012, 0.01, w / 2 - 0.24, 0.33, d / 2 + 0.018);
   p.at(0, 0, 0);
 }
@@ -232,7 +233,7 @@ function fan(p, x, y, z, r = 0.42) {
   p.cyl('dark', r + 0.03, 0.02, x, y + 0.005, z, 'y', 36); p.cyl('steel', 0.09, 0.1, x, y + 0.08, z, 'y', 20);
   for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; p.box('titanium', r - 0.07, 0.012, 0.15, x + Math.cos(a) * (r / 2 + 0.03), y + 0.08, z - Math.sin(a) * (r / 2 + 0.03), 0.42, a, 0, 0.004); }
   for (const q of [0.33, 0.62, 0.88]) p.ring('steel', r * q, 0.005, x, y + 0.17, z, 'y', 40, 5);
-  for (let i = 0; i < 4; i++) p.box('steel', r * 2, 0.008, 0.012, x, y + 0.17, z, 0, (i * Math.PI) / 4, 0, 0.002);
+  for (let i = 0; i < 4; i++) p.box('steel', (r + 0.03) * 2, 0.008, 0.012, x, y + 0.17 + i * 0.0006, z, 0, (i * Math.PI) / 4, 0, 0.002);
 }
 function dryCooler(p, x, y, z, len = 2.4, wid = 1.9) { // horizontal coil, fans on top
   p.at(x, y, z); const h = 0.92;
@@ -246,7 +247,7 @@ function dryCooler(p, x, y, z, len = 2.4, wid = 1.9) { // horizontal coil, fans 
     for (let i = 0; i <= n; i++) p.box('coil', 0.007, h - 0.24, 0.05, -(len - 0.18) / 2 + (i * (len - 0.18)) / n, h / 2 + 0.05, b * (wid / 2 - 0.065), 0, 0, 0, 0.001);
   }
   const fx = Math.max(1, Math.floor(len / 1.02)), fz = Math.max(1, Math.floor(wid / 0.92));
-  for (let i = 0; i < fx; i++) for (let k = 0; k < fz; k++) fan(p, (i - (fx - 1) / 2) * (len / fx), h + 0.03, (k - (fz - 1) / 2) * (wid / fz), 0.38);
+  for (let i = 0; i < fx; i++) for (let k = 0; k < fz; k++) fan(p, (i - (fx - 1) / 2) * (len / fx), h, (k - (fz - 1) / 2) * (wid / fz), 0.38);
   p.at(0, 0, 0);
 }
 function dish(p, x, y, z, r, tilt = 0.9, yaw = 0.5) {
@@ -255,7 +256,7 @@ function dish(p, x, y, z, r, tilt = 0.9, yaw = 0.5) {
   const mk = g => { g.rotateX(tilt); g.rotateY(yaw); return g; };
   p.add('white', mk(new T.LatheGeometry(pts, 40)), x, y, z);
   const feed = new T.CylinderGeometry(r * 0.09, r * 0.06, r * 0.18, 14); feed.translate(0, r * 0.6, 0); p.add('graphite', mk(feed), x, y, z);
-  for (let i = 0; i < 3; i++) { const g = new T.CylinderGeometry(0.008, 0.008, r * 0.95, 6); g.rotateZ(0.95); g.translate(r * 0.4, r * 0.42, 0); g.rotateY((i * Math.PI * 2) / 3); p.add('steel', mk(g), x, y, z); }
+  for (let i = 0; i < 3; i++) { const g = new T.CylinderGeometry(0.008, 0.008, r * 0.83, 6); g.rotateZ(0.95); g.translate(r * 0.35, r * 0.456, 0); g.rotateY((i * Math.PI * 2) / 3); p.add('steel', mk(g), x, y, z); }
 }
 
 /* ---------- CATALYST EARTH ---------- */
@@ -330,14 +331,14 @@ export function earthPod(o = {}) {
   left = slots - i; const st = P('storage', 'storage', [0.5, 0, 1.5], 'Storage and network racks');
   const gpuR = tanks ? 0 : o.focus === 'storage' ? 2 : o.focus === 'balanced' ? Math.floor(left / 2) : left - 1;
   for (let k = 0; k < left; k++, i++) k < gpuR ? (rack(cp, sx(i) + sw / 2, fy, zi, 'gpu'), tx.push(sx(i) + sw / 2)) : rack(st, sx(i) + sw / 2, fy, zi, 'storage');
-  const xEnd = (tx.at(-1) ?? 0) + 0.3;
-  for (const [k, z] of [['copper', -0.74], ['steel', -0.88]]) {
+  const xEnd = (tx.at(-1) ?? 0) + 0.3, zr = zi - 0.6;
+  for (const [k, z] of [['copper', -0.68], ['steel', -0.82]]) { // overhead headers; tanks are fed from behind, so their lids can close
     cl.pipe(k, [[cdx, fy + 1.6, z], [cdx, yp, z], [xEnd, yp, z]], 0.045, 12);
-    for (const x of tx) { const q = z === -0.74 ? 0.12 : -0.12; cl.pipe(k, [[x + q, yp, z], [x + q, fy + (tanks ? 0.9 : 2.0), z]], 0.026, 8); cl.cyl('graphite2', 0.045, 0.07, x + q, yp - 0.18, z, 'y', 14); }
-    cl.pipe(k, [[cdx, yp, z], [-L / 2 + 0.1, yp, z], [-L / 2 - 0.12, yp, z], [-L / 2 - 0.12, y0 + H + 0.22, z], [-L / 2 + 0.7, y0 + H + 0.22, z]], 0.045, 12);
+    for (const x of tx) { const q = k === 'copper' ? 0.12 : -0.12; cl.pipe(k, tanks ? [[x + q, yp, z], [x + q, fy + 1.9, z], [x + q, fy + 1.9, zr], [x + q, fy + 0.4, zr], [x + q, fy + 0.4, zi - 0.4]] : [[x + q, yp, z], [x + q, fy + 2.0, z]], 0.026, 8); cl.cyl('graphite2', 0.045, 0.07, x + q, yp - 0.18, z, 'y', 14); }
+    cl.pipe(k, [[cdx, yp, z], [-L / 2 + 0.1, yp, z], [-L / 2 - 0.12, yp, z], [-L / 2 - 0.12, y0 + H + 0.22, z], [-L / 2 + 0.82, y0 + H + 0.22, z]], 0.045, 12);
   }
   const bs = P('busway', 'power', [0, 1.7, 0.6], 'Overhead busway');
-  bs.box('orange', L - 0.7, 0.07, 0.1, 0.1, fy + 2.36, -0.42); for (const x of tx) { bs.box('graphite2', 0.16, 0.14, 0.14, x + 0.28, fy + 2.28, -0.42); bs.cyl('rubber', 0.014, tanks ? 0.9 : 0.2, x + 0.28, fy + (tanks ? 1.76 : 2.12), -0.42, 'y', 8); }
+  bs.box('orange', L - 0.7, 0.07, 0.1, 0.1, fy + 2.36, -0.42); for (const x of tx) { bs.box('graphite2', 0.16, 0.14, 0.14, x + 0.28, fy + 2.28, -0.42); tanks ? bs.pipe('rubber', [[x + 0.28, fy + 2.24, -0.42], [x + 0.28, fy + 2.02, -0.42], [x + 0.28, fy + 2.02, zr], [x + 0.28, fy + 0.6, zr], [x + 0.28, fy + 0.6, zi - 0.4]], 0.014, 8) : bs.cyl('rubber', 0.014, 0.2, x + 0.28, fy + 2.12, -0.42, 'y', 8); }
   const tr = P('cable tray', 'comms', [0, 1.5, 1.2], 'Fiber and network tray');
   for (const s of [-1, 1]) tr.box('steel', L - 0.6, 0.06, 0.012, 0, fy + 2.36, 0.02 + s * 0.13); for (let x = -L / 2 + 0.5; x < L / 2 - 0.4; x += 0.3) tr.box('steel', 0.02, 0.012, 0.26, x, fy + 2.335, 0.02);
   for (let k = 0; k < 4; k++) tr.cyl(k === 2 ? 'orange' : 'rubber', 0.014, L - 0.7, 0, fy + 2.355, -0.06 + k * 0.045, 'x', 8);
@@ -360,7 +361,7 @@ export function earthPod(o = {}) {
   if (o.comms.includes('satellite')) { cm.box('graphite2', 0.4, 0.1, 0.4, mx - 0.35, yr + 0.05, 0.62); cm.cyl('steel', 0.03, 0.3, mx - 0.35, yr + 0.24, 0.62, 'y', 12); cm.box('white', 0.58, 0.04, 0.42, mx - 0.35, yr + 0.42, 0.62, 0.45, 0.4, 0); }
   if (o.comms.includes('cellular') || o.comms.includes('satellite')) {
     cm.cyl('steel', 0.045, 1.3, mx, yr + 0.65, -0.75, 'y', 16); cm.cyl('steel', 0.03, 1.2, mx, yr + 1.85, -0.75, 'y', 14); cm.cyl('dark', 0.01, 0.6, mx, yr + 2.7, -0.75, 'y', 8);
-    if (o.comms.includes('cellular')) for (let k = 0; k < 3; k++) { const a = (k * Math.PI * 2) / 3; cm.box('white', 0.13, 0.62, 0.07, mx + Math.sin(a) * 0.15, yr + 1.95, -0.75 + Math.cos(a) * 0.15, 0, a, 0); }
+    if (o.comms.includes('cellular')) for (let k = 0; k < 3; k++) { const a = (k * Math.PI * 2) / 3; cm.box('white', 0.13, 0.62, 0.07, mx + Math.sin(a) * 0.15, yr + 1.95, -0.75 + Math.cos(a) * 0.15, 0, a, 0); for (const s of [-1, 1]) cm.box('steel', 0.035, 0.035, 0.12, mx + Math.sin(a) * 0.07, yr + 1.95 + s * 0.2, -0.75 + Math.cos(a) * 0.07, 0, a, 0); }
     cm.box('white', 0.12, 0.1, 0.2, mx, yr + 1.2, -0.63); cm.cyl('dark', 0.035, 0.02, mx, yr + 1.2, -0.52, 'z', 16); cm.cyl('ledO', 0.02, 0.05, mx, yr + 2.48, -0.75, 'y', 10);
   }
   return parts;
@@ -453,7 +454,7 @@ export function oceanPod(o = {}) {
   const s0 = P('storage', 'storage', [0.6, 0, 1.7], 'Replicated storage sleds');
   for (let i = Math.ceil(n * 0.68); i < n; i++) { const x = -L / 2 + 1.45 + i * 0.62; s0.box('graphite', 0.56, 1.7, 1.0, x, cy + 0.05, -0.1); for (let k = 0; k < 7; k++) for (let j = 0; j < 7; j++) s0.box('titanium', 0.055, 0.19, 0.03, x - 0.2 + j * 0.067, cy - 0.68 + k * 0.235, 0.42); }
   const pw = P('power', 'power', [-0.8, 0, 1.7], 'Subsea power conversion'); pw.box('graphite', 0.6, 1.5, 1.0, -L / 2 + 0.6, cy, -0.1); pw.box('orange', 0.5, 0.05, 0.03, -L / 2 + 0.6, cy + 0.6, 0.41); for (let k = 0; k < 8; k++) pw.box('dark', 0.44, 0.02, 0.02, -L / 2 + 0.6, cy - 0.5 + k * 0.06, 0.41); pw.box('dark', 0.24, 0.14, 0.02, -L / 2 + 0.6, cy + 0.38, 0.41); pw.box('led', 0.16, 0.012, 0.01, -L / 2 + 0.6, cy + 0.38, 0.423);
-  pw.box('orange', L - 1.2, 0.06, 0.08, 0.1, cy + 1.02, 0.1);
+  P('busbar', 'power', [-0.8, 0, 1.7], 'Power busbar').box('orange', L - 1.2, 0.06, 0.08, 0.1, cy + 1.02, 0.1);
   const ic = P('internal loop', 'cooling', [0, 1.4, 0.4], 'Internal coolant loop'); for (const [m, z] of [['copper', -0.28], ['steel', -0.12]]) ic.cyl(m, 0.05, L - 0.9, 0, cy + 1.08, z, 'x', 14);
   ic.box('titanium', L - 0.7, 0.03, 1.4, 0, cy - 0.86, 0); const li = P('internal lighting', 'ops', [0, 1.2, 1], 'Internal sensing'); li.box('led', L - 1.6, 0.02, 0.05, 0.2, cy + 1.0, 0.5);
   /* external thermal exchange */
@@ -474,7 +475,7 @@ export function oceanPod(o = {}) {
     fr.box('graphite', 0.2, 0.5, 1.6, X, cy - R - 0.16, 0);
   }
   for (const x of [-1, 1]) for (const z of [-1, 1]) { fr.box('titanium', 1.3 * (o.feet || 1), 0.05, 1.1 * (o.feet || 1), x * (L / 2 - 0.1), 0.06, z * 1.75); fr.cyl('graphite', 0.07, 0.34, x * (L / 2 - 0.1), 0.24, z * 1.5, 'y', 14); for (const q of [-1, 1]) fr.box('titanium', 1.2, 0.12, 0.03, x * (L / 2 - 0.1), 0.12, z * 1.75 + q * 0.3); }
-  for (const x of [-0.45, 0.1, 0.5]) fr.box('foil', 0.6, 0.14, 0.14, x * L, 0.62, 1.45); // sacrificial anodes
+  for (const x of [-0.46, 0.1, 0.5]) { fr.box('foil', 0.6, 0.13, 0.13, x * L, 0.58, 1.45); for (const q of [-0.2, 0.2]) fr.box('steel', 0.045, 0.16, 0.155, x * L + q, 0.575, 1.45); } // sacrificial anodes, strapped to the tube
   const rc = P('recovery', 'ops', [0, 2.8, 0], 'Recovery lift points');
   if (o.recovery) for (const x of [-0.62, 0.62]) { const X = x * L / 2; rc.box('titanium', 0.12, 0.34, 0.4, X, cy + R + 0.14, 0); rc.ring('orange', 0.17, 0.045, X, cy + R + 0.42, 0, 'z', 32, 12); }
   /* connections */
@@ -492,7 +493,8 @@ export function buildRov(THREE, mats) {
   p.box('orange', 1.5, 0.42, 1.0, 0, 0.72, 0, 0, 0, 0, 0.07); p.box('graphite', 1.3, 0.06, 0.9, 0, 0.48, 0);
   for (const z of [-1, 1]) { for (const x of [-1, 0, 1]) p.box('graphite', 0.06, 0.9, 0.05, x * 0.66, 0.05, z * 0.46); p.box('graphite', 1.5, 0.06, 0.06, 0, -0.38, z * 0.46); p.box('graphite', 1.4, 0.05, 0.05, 0, 0.1, z * 0.46); }
   p.cyl('titanium', 0.17, 1.05, -0.05, 0.12, 0.12, 'x', 24); p.cyl('titanium', 0.12, 0.9, -0.05, -0.14, -0.15, 'x', 24);
-  for (const [x, z, a] of [[-0.6, 0.3, 0.6], [-0.6, -0.3, -0.6], [0.45, 0.3, -0.6], [0.45, -0.3, 0.6]]) { const g = new T.CylinderGeometry(0.17, 0.17, 0.14, 24, 1, true); g.rotateZ(Math.PI / 2); g.rotateY(a); p.add('graphite2', g, x, 0.28, z); const h = new T.CylinderGeometry(0.05, 0.03, 0.2, 12); h.rotateZ(Math.PI / 2); h.rotateY(a); p.add('steel', h, x, 0.28, z); }
+  for (const [x, z, a] of [[-0.6, 0.3, 0.6], [-0.6, -0.3, -0.6], [0.45, 0.3, -0.6], [0.45, -0.3, 0.6]]) { const g = new T.CylinderGeometry(0.17, 0.17, 0.14, 24, 1, true); g.rotateZ(Math.PI / 2); g.rotateY(a); p.add('graphite2', g, x, 0.28, z); const h = new T.SphereGeometry(0.05, 16, 12); h.scale(2, 1, 1); h.rotateY(a); p.add('graphite', h, x, 0.28, z); }
+  for (const y of [-0.24, 0.12, 0.36]) p.box('graphite', 0.07, 0.05, 0.98, 0.72, y, 0); // front members: arms, camera and lamps
   for (const z of [-0.34, 0.34]) { p.cyl('graphite2', 0.09, 0.1, 0.8, 0.36, z, 'x', 20); p.cyl('led', 0.075, 0.02, 0.86, 0.36, z, 'x', 20); }
   p.add('graphite2', new T.SphereGeometry(0.12, 24, 16), 0.8, 0.14, 0); p.cyl('steel', 0.05, 0.04, 0.92, 0.14, 0, 'x', 16);
   for (const z of [-0.3, 0.3]) { p.pipe('titanium', [[0.7, -0.24, z], [1.0, -0.1, z], [1.28, -0.3, z * 0.7]], 0.035, 10); p.box('orange', 0.12, 0.05, 0.03, 1.34, -0.32, z * 0.7 + 0.04, 0, 0, -0.5); p.box('orange', 0.12, 0.05, 0.03, 1.34, -0.32, z * 0.7 - 0.04, 0, 0, -0.5); }
@@ -520,14 +522,14 @@ export function spacePod(o = {}) {
     const c = P('payload ' + k, 'compute', [0, 0, 0], 'Compute payload ' + k); // core tray stack
     c.box('titanium', ml - 0.2, 0.05, 1.3, x, -0.62, 0); c.box('titanium', ml - 0.2, 0.05, 1.3, x, 0.62, 0);
     for (let b = 0; b < 11; b++) { const bx = x - ml / 2 + 0.22 + (b * (ml - 0.44)) / 10; c.box('pcb', 0.014, 1.14, 1.2, bx, 0, 0); for (const q of [-1, 1]) { c.box('steel', 0.04, 0.22, 0.22, bx + 0.025, q * 0.22, 0.24); c.box('copper', 0.03, 0.12, 0.3, bx + 0.022, q * 0.4, -0.25); } c.box(b % 4 === 1 ? 'ledO' : 'led', 0.014, 0.014, 0.014, bx, 0.45, 0.61, 0, 0, 0, 0.001); }
-    const s = P('storage ' + k, 'storage', [0, -1.5, 0.6], 'Radiation-tolerant storage'); s.box('graphite', ml - 0.5, 0.2, 0.9, x, -0.78, 0); for (let q = 0; q < 6; q++) s.box('titanium', 0.16, 0.14, 0.03, x - 0.55 + q * 0.22, -0.78, 0.46);
+    const s = P('storage ' + k, 'storage', [0, -1.5, 0.6], 'Error-corrected storage'); s.box('graphite', ml - 0.5, 0.2, 0.9, x, -0.78, 0); for (let q = 0; q < 6; q++) s.box('titanium', 0.16, 0.14, 0.03, x - 0.55 + q * 0.22, -0.78, 0.46);
     /* shielding: octagonal panels, split front/back */
     for (const d of [1, -1]) {
       const h = P((d > 0 ? 'shield front ' : 'shield back ') + k, 'shell', [0, 0, d * 2.5], 'Layered shield panels');
       for (let a = 0; a < 8; a++) { const t = (a / 8) * Math.PI * 2, cz = Math.cos(t), sy = Math.sin(t), side = Math.abs(cz) < 0.01 ? (sy > 0 ? -1 : -1) : Math.sign(cz); if (side !== d) continue; const ap = R * Math.cos(Math.PI / 8), w = 2 * R * Math.sin(Math.PI / 8) - 0.03;
         h.box('white', ml - 0.06, w, 0.03, x, sy * ap, cz * ap, -t, 0, 0); if (o.shield !== 'standard') h.box('foil', ml - 0.14, w - 0.08, 0.02, x, sy * (ap - 0.08), cz * (ap - 0.08), -t, 0, 0); if (o.shield === 'heavy') h.box('titanium', ml - 0.3, w - 0.16, 0.05, x, sy * (ap + 0.06), cz * (ap + 0.06), -t, 0, 0);
         for (const q of [-1, 1]) for (const u of [-1, 1]) { const g = new T.CylinderGeometry(0.018, 0.018, 0.016, 8); g.rotateX(Math.PI / 2); g.translate(q * (ml / 2 - 0.12), u * (w / 2 - 0.07), 0.02); g.rotateX(-t); h.add('titanium', g, x, sy * ap, cz * ap); } }
-      if (d > 0) { const z = R * Math.cos(Math.PI / 8) + 0.018; if (i === 0) { h.mark('graphite', 0.14, x - 0.82, -0.07, z); h.text('graphite', 'CATALYST POD', 0.092, x - 0.6, -0.046, z); } else h.text('graphite', 'P' + k, 0.2, x - 0.8, -0.1, z); }
+      if (d > 0) { const z = R * Math.cos(Math.PI / 8) + 0.018; if (i === 0) { h.mark('graphite', 0.3, x - 0.78, -0.15, z); h.text('graphite', 'CATALYST', 0.12, x - 0.4, 0.03, z); h.text('graphite', 'POD', 0.12, x - 0.4, -0.15, z); } else h.text('graphite', 'P' + k, 0.2, x - 0.8, -0.1, z); }
     }
     const f = P('frame ' + k, 'structure', [0, 0, 0], 'Docking frame');
     for (const q of [-1, 1]) { const g = flat(oct(R - 0.02, 0.05)); f.add('graphite', g, x + q * (ml / 2 + 0.005), 0, 0); f.flange('titanium', 0.4, 0.66, 0.1, x + q * (ml / 2 + 0.07), 0, 0, 48); f.flange('graphite2', 0.3, 0.46, 0.12, x + q * (ml / 2 + 0.07), 0, 0, 48); }
@@ -536,7 +538,7 @@ export function spacePod(o = {}) {
   /* service bus */
   const b = P('service bus', 'ops', [2.4, 0, 0], 'Autonomous service bus');
   b.add('graphite', flat(oct(R * 0.94, 1.5)), xBus, 0, 0); for (let a = 0; a < 8; a++) { const t = (a / 8) * Math.PI * 2, ap = R * 0.94 * Math.cos(Math.PI / 8); b.box(a % 2 ? 'foil' : 'titanium', 1.36, 0.62, 0.03, xBus, Math.sin(t) * ap, Math.cos(t) * ap, -t); }
-  for (const s of [-1, 1]) { b.cyl('white', 0.1, 0.3, xBus + 0.5, 0.95, s * 0.55, 'y', 20); b.cyl('dark', 0.08, 0.02, xBus + 0.5, 1.11, s * 0.55, 'y', 20); }
+  for (const s of [-1, 1]) { b.cyl('white', 0.1, 0.42, xBus + 0.5, 0.89, s * 0.55, 'y', 20); b.cyl('dark', 0.08, 0.02, xBus + 0.5, 1.11, s * 0.55, 'y', 20); }
   const bt = P('battery', 'power', [1.6, -1.8, 0], 'Energy storage'); if (o.battery) { bt.box('white', 1.1, 0.34, 0.9, xBus, -1.16, 0); for (let q = 0; q < 5; q++) bt.box('graphite2', 0.16, 0.06, 0.92, xBus - 0.42 + q * 0.21, -1.16, 0); bt.box('orange', 1.12, 0.03, 0.92, xBus, -1.0, 0); }
   /* propulsion / aft */
   const af = P('aft section', 'structure', [-2.6, 0, 0], 'Docking port and attitude control'); af.flange('titanium', 0.4, 0.74, 0.3, xAft, 0, 0, 48); af.flange('graphite2', 0.3, 0.56, 0.36, xAft - 0.1, 0, 0, 48);
@@ -545,7 +547,7 @@ export function spacePod(o = {}) {
   const pan = 2, pw = 2.35, pl = 2.9;
   for (const s of [-1, 1]) {
     const w = P(s > 0 ? 'solar wing port' : 'solar wing starboard', 'power', [0.6, 0, s * 2.4], 'Solar array');
-    w.cyl('titanium', 0.075, 1.0, xBus, 0, s * 1.45, 'z', 18); w.cyl('graphite', 0.15, 0.24, xBus, 0, s * 1.15, 'z', 24);
+    w.cyl('titanium', 0.075, 1.1, xBus, 0, s * 1.5, 'z', 18); w.cyl('graphite', 0.15, 0.24, xBus, 0, s * 1.15, 'z', 24);
     for (let i = 0; i < pan * Math.max(1, o.wings / 2); i++) { const z = s * (2.05 + pl / 2 + i * (pl + 0.1)), tl = -0.6, ct = Math.cos(tl), st = Math.sin(tl);
       const bx = (m, a, h, d, lx, ly, lz, c2) => { const g = chamferBox(a, h, d, c2); g.translate(lx, ly, lz); g.rotateZ(tl); w.add(m, g, xBus, 0, z); };
       bx('titanium', pw, 0.04, pl, 0, 0, 0); bx('solar', pw - 0.08, 0.014, pl - 0.08, 0, 0.022, 0, 0.002); bx('foil', pw - 0.1, 0.01, pl - 0.1, 0, -0.022, 0, 0.002);
@@ -557,13 +559,13 @@ export function spacePod(o = {}) {
     const r = P(s > 0 ? 'radiator zenith' : 'radiator nadir', 'cooling', [-0.4, s * 2.3, 0], 'Thermal radiator');
     const x = N > 1 ? 0 : X(0), w = N > 1 ? pitch * Math.min(N, 3) * 0.86 : ml * 0.95; for (const q of [-1, 1]) r.cyl('copper', 0.05, 0.5, x + q * w * 0.3, s * 1.25, 0, 'y', 14);
     r.cyl('titanium', 0.06, w, x, s * 1.46, 0, 'x', 16);
-    for (let i = 0; i < 2; i++) { const y = s * (1.52 + 0.6 + i * 1.24); r.box('white', w, 1.17, 0.035, x, y, 0); for (let k = 0; k < Math.round(w / 0.24); k++) for (const zz of [-1, 1]) r.box('titanium', 0.016, 1.1, 0.012, x - w / 2 + 0.12 + k * 0.24, y, zz * 0.022, 0, 0, 0, 0.002); r.cyl('graphite2', 0.035, w, x, s * (1.52 + i * 1.24), 0, 'x', 12); }
+    for (let i = 0; i < 2; i++) { const y = s * (1.52 + 0.6 + i * 1.24); r.box('white', w, 1.17, 0.035, x, y, 0); for (let k = 0; k < Math.round(w / 0.24); k++) for (const zz of [-1, 1]) r.box('titanium', 0.016, 1.1, 0.012, x - w / 2 + 0.12 + k * 0.24, y, zz * 0.022, 0, 0, 0, 0.002); r.cyl('graphite2', 0.035, w + 0.012, x, s * (1.52 + i * 1.24), 0, 'x', 12); }
   }
-  const tl = P('thermal loop', 'cooling', [0, 1.4, -0.8], 'Two-phase thermal loop'); for (const [m, y] of [['copper', 0.72], ['steel', 0.84]]) tl.cyl(m, 0.04, pitch * N + 0.8, 0.2, y, -0.3, 'x', 12);
+  const tl = P('thermal loop', 'cooling', [0, 1.4, -0.8], 'Two-phase thermal loop'); { const a = X(0) - ml / 2 + 0.15; for (const [m, y] of [['copper', 0.72], ['steel', 0.84]]) tl.cyl(m, 0.04, xBus - a, (xBus + a) / 2, y, -0.3, 'x', 12); }
   /* communications */
   const cm = P('optical terminal', 'comms', [3.4, 1, 0], 'Optical communications terminal'), xF = xBus + 0.78;
-  if (o.optical) { cm.cyl('graphite', 0.26, 0.16, xF + 0.06, 0.32, 0.2, 'x', 28); cm.box('graphite', 0.1, 0.42, 0.06, xF + 0.3, 0.32, 0.42); cm.box('graphite', 0.1, 0.42, 0.06, xF + 0.3, 0.32, -0.02); const g = new T.CylinderGeometry(0.19, 0.17, 0.5, 32); g.rotateZ(-Math.PI / 2 - 0.5); cm.add('white', g, xF + 0.36, 0.32, 0.2); const h = new T.CylinderGeometry(0.155, 0.155, 0.02, 32); h.translate(0, 0.25, 0); h.rotateZ(-Math.PI / 2 - 0.5); cm.add('solar', h, xF + 0.36, 0.32, 0.2); }
-  const rd = P('radio', 'comms', [3.0, -1.2, 0.8], 'Radio antenna'); if (o.radio) { rd.cyl('titanium', 0.04, 0.5, xF + 0.1, -0.55, -0.3, 'x', 12); dish(rd, xF + 0.4, -0.62, -0.3, 0.52, 0, 0); }
+  if (o.optical) { cm.cyl('graphite', 0.26, 0.16, xF + 0.06, 0.32, 0.2, 'x', 28); for (const q of [-1, 1]) { cm.box('graphite', 0.38, 0.19, 0.06, xF + 0.26, 0.32, 0.2 + q * 0.22); cm.cyl('titanium', 0.065, 0.03, xF + 0.36, 0.32, 0.2 + q * 0.262, 'z', 20); } const g = new T.CylinderGeometry(0.19, 0.17, 0.5, 32); g.rotateZ(-Math.PI / 2 - 0.5); cm.add('white', g, xF + 0.36, 0.32, 0.2); const h = new T.CylinderGeometry(0.155, 0.155, 0.02, 32); h.translate(0, 0.25, 0); h.rotateZ(-Math.PI / 2 - 0.5); cm.add('solar', h, xF + 0.36, 0.32, 0.2); }
+  const rd = P('radio', 'comms', [3.0, -1.2, 0.8], 'Radio antenna'); if (o.radio) { rd.pipe('titanium', [[xF - 0.1, -0.76, -0.3], [xF + 0.46, -0.76, -0.3], [xF + 0.46, -0.626, -0.3]], 0.04, 12); dish(rd, xF + 0.46, -0.62, -0.3, 0.42, 0, 0); }
   const eo = P('earth observation', 'ops', [1.0, -2.6, 0], 'Earth observation sensor'); if (o.earthObs) { eo.cyl('graphite', 0.24, 0.6, xBus + 0.3, -1.55, 0, 'y', 28); eo.cyl('titanium', 0.27, 0.07, xBus + 0.3, -1.82, 0, 'y', 28); eo.cyl('solar', 0.2, 0.02, xBus + 0.3, -1.86, 0, 'y', 28); }
   return parts;
 }

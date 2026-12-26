@@ -3,13 +3,6 @@ from lib import *
 EARTH = os.environ.get('EARTH', 'data/earth.npz')   # made once by: python orbit.py prepare data
 L_, P_ = (2240, 1260), (990, 1760)
 
-def simple(name, fn):
-    m = bpy.data.materials.new(name); m.use_nodes = True; g = N(m.node_tree); fn(g, g.n['Principled BSDF'], g.n['Material Output']); return m
-def ground(g, b, o, base=('#6d645a', '#3a3531'), rough=.95, scale=1.0, bump=.6):
-    pos = g.add('ShaderNodeNewGeometry').outputs['Position']; a = g.noise(.35 * scale, 10, .65, pos); c = g.noise(6 * scale, 8, .7, pos)
-    f = g.math('ADD', g.math('MULTIPLY', a, .65), g.math('MULTIPLY', c, .35)); g.l.new(g.ramp(f, [(.34, hexc(base[1])), (.62, hexc(base[0]))]), b.inputs['Base Color']); b.inputs['Roughness'].default_value = rough
-    bp = g.add('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = .08; g.l.new(g.noise(14 * scale, 10, .72, pos), bp.inputs['Height']); g.l.new(bp.outputs[0], b.inputs['Normal'])
-
 def earth(port, name='hero-earth', geo='earth20open', camera=None, samples=80, style='coast', extra=None, site=None, fill=100):
     """dusk on a rocky shore. site: pad/keep/flat rectangles (cx, cy, half width, half depth) and shore = distance to the waterline"""
     import nature as T

@@ -31,7 +31,7 @@ h2.h3{font-size:clamp(21px,1.9vw,27px);line-height:1.18;letter-spacing:-.012em}
 /* ---------- what the main action commits to ---------- */
 .hero .hero-note{margin-top:12px;max-width:30em;color:#d6d6d3}
 .photo .hero-note{color:var(--mute);max-width:30em}
-.facts dd a{text-decoration-thickness:1px}
+.facts dd a{display:inline-block;padding-block:5px;margin-block:-5px;text-decoration-thickness:1px}
 .facts dd a:hover{text-decoration-thickness:2px}
 
 /* ---------- product pages ---------- */
@@ -39,6 +39,14 @@ h2.h3{font-size:clamp(21px,1.9vw,27px);line-height:1.18;letter-spacing:-.012em}
 #v3d{--vh:clamp(440px,44vw,600px)}
 #g3d{--vh:clamp(340px,38vw,520px)}
 .photo.short>img{min-height:0;max-height:520px}
+@media(min-width:821px){ /* the subject fills the lower half: heading in the sky above it */
+ .photo.low.short>.wrap{justify-content:flex-start;padding-block:36px}
+ .photo.low.short>img{object-position:50% 38%}
+ .photo.low.short{--shade:radial-gradient(100% 96% at 0 0,#0d0e0fe6,#0d0e0fc7 38%,#0d0e0f99 58%,#0d0e0f73 68%,#0d0e0f29 85%,#0d0e0f00)}
+}
+
+/* ---------- home: the cutaway's callouts become numbers with a key on narrow screens ---------- */
+.anno{counter-reset:pin}.pin{counter-increment:pin}.pinkey{display:none}
 .siteask{margin-top:clamp(36px,4vw,60px)}
 .family{--bg:var(--paper2);padding-block:clamp(36px,4.4vw,60px)}
 .fam>li{display:block;padding:0}
@@ -92,6 +100,11 @@ h2.h3{font-size:clamp(21px,1.9vw,27px);line-height:1.18;letter-spacing:-.012em}
  .fam a{grid-template-columns:96px minmax(0,1fr);align-items:start}
  .fam a .more{grid-column:2;min-height:32px}
 
+ .pin::before{content:counter(pin);display:grid;place-items:center;left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);width:20px;height:20px;font-size:12px;font-weight:700;color:#0d0e0f}
+ .pinkey{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;counter-reset:key;list-style:none;padding-block:10px 36px;font-size:15px;line-height:1.25}
+ .pinkey li{counter-increment:key;display:flex;gap:10px;align-items:center;min-height:44px;border-bottom:1px solid var(--line)}
+ .pinkey li::before{content:counter(key);flex:none;display:grid;place-items:center;width:20px;height:20px;background:var(--orange);color:#0d0e0f;font-size:12px;font-weight:700}
+
  /* sliders fill the row and get a thumb a finger can hold */
  .range{width:100%;flex-wrap:wrap;gap:4px 14px}
  .range input[type=range].h{flex:1 1 180px;width:auto;min-width:0}
@@ -111,4 +124,15 @@ h2.h3{font-size:clamp(21px,1.9vw,27px);line-height:1.18;letter-spacing:-.012em}
 
  .conf-h{padding-top:92px}
  .conf-h .btns .btn{flex:1 1 auto}
+}
+
+/* ---------- technology: picture, connection states and services share one screen ---------- */
+.linkdemo .meter i{transition:none} /* the script already moves these bars */
+@media(min-width:1081px){
+ .linkdemo{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:0 clamp(32px,4vw,64px);align-items:start}
+ .linkdemo>.split{display:contents}
+ .linkdemo>.link-stage,.linkdemo>.vtools,.linkdemo>.split>.stack{grid-column:1}
+ .linkdemo>.link-stage{min-height:0}.linkdemo .link-stage .state{max-width:none}.linkdemo .link-stage .state .big{font-size:clamp(28px,2.8vw,46px)}
+ .linkdemo>.split>.svc{grid-column:2;grid-row:1/span 3;grid-template-columns:minmax(0,1fr)}
+ .linkdemo>.split>.svc li{padding:13px 0}.linkdemo>.split>.svc li:first-child{padding-top:0}
 }

@@ -35,7 +35,6 @@ def slung(root):
     for x in (-1.98, 1.98):
         for y in (-.72, .72): bpy.ops.mesh.primitive_cylinder_add(radius=.011, depth=9, location=(x, y * .97, z + .98 + 4.5)); bpy.context.object.data.materials.append(m)
     flag((3.6, 2.4, z + 6), (3.2, -5, z), 10, 8, mirror=True); flag((7.5, 3.5, 4.0), (1, 0, z), 3.0, mirror=True)
-FRONT = ('front wall', 'door', 'roof', 'dry cooling', 'communications')
 SHOTS = {
  'earth-studio': lambda: shot('earth-studio', 'earth20', (7.4, -11.4, 3.6), (.1, 0, 2.35), 36, shift=(-.17, 0)),
  'earth-cutaway': lambda: shot('earth-cutaway', 'earth20', (3.6, -8.9, 4.3), (0, -.2, 1.85), 40, hide=('front wall', 'door ', 'roof', 'dry', 'communications') + ('door',), led=9, practical=80),

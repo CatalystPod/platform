@@ -7,22 +7,26 @@ import { calm, esc } from './util.js';
 setLetters(letters);
 
 const CUT = /^(front wall|door|roof|hull front|shield front)/;
+// out: outside views. in: cutaway and exploded. alone: added when one system is isolated, so none is left without names.
 export const LABELS = {
   earth: {
     out: [['dry cooling', 'Dry coolers'], ['communications', 'Mast and satellite terminal'], ['front wall', 'Insulated wall'], ['door', 'Personnel door'], ['service connections', 'Site power entry'], ['fiber entry', 'Fiber entry']],
     in: [['compute', 'Compute tanks'], ['storage', 'Storage and network'], ['power', 'Switchgear'], ['coolant', 'Coolant distribution'], ['busway', 'Overhead busway'], ['dry cooling', 'Dry coolers'], ['monitoring', 'Sensing and lighting']],
+    alone: [['communications', 'Mast and satellite terminal'], ['fiber entry', 'Fiber entry'], ['cable tray', 'Network cable tray'], ['service connections', 'Site power entry']],
   },
   ocean: {
     out: [['thermal exchange', 'Seawater heat exchangers'], ['recovery', 'Recovery lift points'], ['support frame', 'Recoverable frame'], ['environmental monitoring', 'Environmental mast'], ['subsea power', 'Subsea power'], ['subsea fiber', 'Subsea fiber'], ['dished head', 'Dished end closure']],
     in: [['compute', 'Compute sleds'], ['storage', 'Replicated storage'], ['power', 'Power conversion'], ['internal loop', 'Internal coolant loop'], ['thermal exchange', 'Seawater heat exchangers'], ['hull front', 'Pressure hull']],
+    alone: [['subsea fiber', 'Subsea fiber'], ['subsea power', 'Subsea power'], ['environmental monitoring', 'Environmental mast'], ['recovery', 'Recovery lift points']],
   },
   space: {
     out: [['radiator zenith', 'Thermal radiator'], ['solar wing port', 'Solar array'], ['optical terminal', 'Optical terminal'], ['radio', 'Radio antenna'], ['shield front 1', 'Layered shielding'], ['battery', 'Energy storage'], ['earth observation', 'Observation sensor'], ['aft section', 'Docking port']],
-    in: [['payload 1', 'Compute payload'], ['storage 1', 'Radiation-tolerant storage'], ['shield front 1', 'Layered shielding'], ['radiator zenith', 'Thermal radiator'], ['service bus', 'Service bus'], ['thermal loop', 'Thermal loop'], ['battery', 'Energy storage']],
+    in: [['payload 1', 'Compute payload'], ['storage 1', 'Error-corrected storage'], ['shield front 1', 'Layered shielding'], ['radiator zenith', 'Thermal radiator'], ['service bus', 'Service bus'], ['thermal loop', 'Thermal loop'], ['battery', 'Energy storage']],
+    alone: [['optical terminal', 'Optical terminal'], ['radio', 'Radio antenna'], ['solar wing port', 'Solar array'], ['earth observation', 'Observation sensor']],
   },
 };
 // thin or scattered parts: move the label point from the middle of the bounds onto the part itself
-const LOOSE = new Set(['communications', 'subsea power', 'subsea fiber', 'service connections', 'fiber entry', 'recovery', 'support frame']);
+const LOOSE = new Set(['communications', 'subsea power', 'subsea fiber', 'service connections', 'fiber entry', 'recovery', 'support frame', 'internal loop', 'busway']);
 function snap(g) {
   if (g.userData.snapped) return; const c = new THREE.Vector3(...g.userData.center), v = new THREE.Vector3(); let best = Infinity, at = null;
   for (const m of g.children) if (m.isMesh) { m.updateMatrix(); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrix); const d = v.distanceToSquared(c); if (d < best) { best = d; at = v.toArray(); } } }
@@ -60,6 +64,8 @@ export class Viewer {
     this.cutMats = {}; for (const [k, m] of Object.entries(this.mats)) { const c = m.clone(); c.clippingPlanes = [this.plane]; c.clipShadows = true; c.side = THREE.DoubleSide; this.cutMats[k] = c; }
     this.ghost = new THREE.MeshBasicMaterial({ color: 0x8d9192, transparent: true, opacity: 0.045, depthWrite: false });
     this.paper = new THREE.MeshBasicMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 }); this.inkM = new THREE.LineBasicMaterial({ color: 0x17191b });
+    // drawing mode, Ocean: back faces pushed out by one pixel outline the round vessel, which has no edges of its own
+    this.rim = new THREE.ShaderMaterial({ side: THREE.BackSide, toneMapped: false, uniforms: { ink: { value: this.inkM.color }, px: { value: new THREE.Vector2() } }, vertexShader: 'uniform vec2 px;void main(){vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);vec2 n=(projectionMatrix*vec4(normalMatrix*normal,0.)).xy/px;float l=length(n);if(l>1e-4)p.xy+=n/l*px*p.w;gl_Position=p;}', fragmentShader: 'uniform vec3 ink;void main(){gl_FragColor=vec4(ink,1.);\n#include <colorspace_fragment>\n}' });
     const cv = r.domElement; cv.tabIndex = 0; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', this.o.aria || 'Interactive 3D model. Use arrow keys to rotate, plus and minus to zoom.'); this.host.append(cv);
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); this.svg.classList.add('lead-l'); this.svg.setAttribute('aria-hidden', 'true'); this.host.append(this.svg); this.lay = document.createElement('div'); this.host.append(this.lay);
     const c = (this.ctl = new OrbitControls(this.cam, cv)); cv.style.touchAction = 'pan-y'; c.enableDamping = !calm(); c.dampingFactor = 0.08; c.enablePan = false; c.enableZoom = false; c.minPolarAngle = 0.25; c.maxPolarAngle = Math.PI * 0.62; c.rotateSpeed = 0.7; c.addEventListener('change', () => this.kick());
@@ -105,20 +111,20 @@ export class Viewer {
   applyMats() {
     if (!this.model) return; const bg = getComputedStyle(this.host).getPropertyValue('--bg').trim();
     if (this.drawing) { this.paper.color.setStyle(getComputedStyle(this.host).backgroundColor === 'rgba(0, 0, 0, 0)' ? this.bgColor() : getComputedStyle(this.host).backgroundColor); this.inkM.color.setStyle(getComputedStyle(this.host).color); this.paper.toneMapped = this.inkM.toneMapped = false;
-      if (!this.edges) { this.edges = []; const seen = new Map(); for (const g of this.parts) for (const m of [...g.children]) if (m.isMesh) { let q = seen.get(m.geometry); if (!q) seen.set(m.geometry, (q = new THREE.EdgesGeometry(m.geometry, 20))); const l = new THREE.LineSegments(q, this.inkM); l.userData.edge = 1; g.add(l); this.edges.push(l); } } }
+      if (!this.edges) { this.edges = []; const seen = new Map(); for (const g of this.parts) for (const m of [...g.children]) if (m.isMesh) { let q = seen.get(m.geometry); if (!q) seen.set(m.geometry, (q = new THREE.EdgesGeometry(m.geometry, 20))); const l = new THREE.LineSegments(q, this.inkM), o = new THREE.Mesh(m.geometry, this.rim); l.userData.edge = o.userData.edge = 1; o.position.copy(m.position); if (this.env !== 'ocean' || /glass|fluid|led/.test(m.name)) { g.add(l); this.edges.push(l); } else { g.add(l, o); this.edges.push(l, o); } } } }
     this.edges?.forEach(l => (l.visible = this.drawing)); this.floor.visible = this.env !== 'space' && !this.drawing;
-    for (const g of this.parts) { const on = !this.iso || g.userData.system === this.iso; for (const m of g.children) if (m.isMesh) { m.material = this.drawing ? this.paper : on ? m.userData.mat : this.ghost; m.castShadow = on && !/glass|fluid|led/.test(m.name); m.visible = !(this.drawing && /glass|fluid/.test(m.name)); } }
+    for (const g of this.parts) { const on = !this.iso || g.userData.system === this.iso; for (const m of g.children) if (m.isMesh && !m.userData.edge) { m.material = this.drawing ? this.paper : on ? m.userData.mat : this.ghost; m.castShadow = on && !/glass|fluid|led/.test(m.name); m.visible = !(this.drawing && /glass|fluid/.test(m.name)); } }
     this.r.shadowMap.needsUpdate = true;
   }
   bgColor() { let e = this.host; while (e) { const c = getComputedStyle(e).backgroundColor; if (c && c !== 'rgba(0, 0, 0, 0)') return c; e = e.parentElement; } return '#fff'; }
   setLabels(set) {
     this.o.labels = set; if (!this.r) return; this.lay.innerHTML = ''; this.svg.innerHTML = ''; this.labs = []; this.dimsEl = []; this.keyEl?.remove(); this.keyEl = null;
-    const defs = Array.isArray(set) ? set : set ? LABELS[this.env][set] : [];
-    for (const [name, text] of defs) { const g = this.parts.find(p => p.name === name && p.userData.prim); if (!g || !g.userData.center) continue; if (LOOSE.has(name)) snap(g); const b = document.createElement(this.o.onPick ? 'button' : 'span'); b.className = 'vlab'; b.textContent = text; if (this.o.onPick) { b.type = 'button'; b.onclick = () => this.o.onPick(g.userData.system, name); } this.lay.append(b);
-      const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'), r = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); const t = document.createElementNS('http://www.w3.org/2000/svg', 'text'); t.setAttribute('text-anchor', 'middle'); t.style.display = 'none'; this.svg.append(l, r, t); this.labs.push({ g, b, l, r, t, text, name, sys: g.userData.system }); }
+    const defs = Array.isArray(set) ? set : set ? [...LABELS[this.env][set], ...(this.o.onPick ? LABELS[this.env].alone.map(d => [...d, true]) : [])] : [];
+    for (const [name, text, alone] of defs) { const g = this.parts.find(p => p.name === name && p.userData.prim); if (!g || !g.userData.center) continue; if (LOOSE.has(name)) snap(g); const pick = this.o.onPick && (this.o.canPick?.(g.userData.system) ?? true), b = document.createElement(pick ? 'button' : 'span'); b.className = 'vlab'; b.textContent = text; if (pick) { b.type = 'button'; b.onclick = () => this.o.onPick(g.userData.system, name); } this.lay.append(b);
+      const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'), r = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); const t = document.createElementNS('http://www.w3.org/2000/svg', 'text'); t.setAttribute('text-anchor', 'middle'); t.style.display = 'none'; this.svg.append(l, r, t); this.labs.push({ g, b, l, r, t, text, name, alone, pick, sys: g.userData.system }); }
     if (this.labs.length) { // narrow screens: numbered markers on the model and a key list under it
       const k = (this.keyEl = document.createElement('ol')); k.className = 'vkey'; k.hidden = true; k.setAttribute('aria-label', 'Parts shown in the model');
-      this.labs.forEach((q, i) => { q.t.textContent = i + 1; const li = (q.li = document.createElement('li')), n = document.createElement('span'); n.className = 'n'; n.textContent = i + 1; if (this.o.onPick) { const b = document.createElement('button'); b.type = 'button'; b.append(n, q.text); b.onclick = () => this.o.onPick(q.sys, q.name); li.append(b); } else li.append(n, q.text); k.append(li); });
+      this.labs.forEach(q => { const li = (q.li = document.createElement('li')), n = (q.no = document.createElement('span')); n.className = 'n'; if (q.pick) { const b = document.createElement('button'); b.type = 'button'; b.append(n, q.text); b.onclick = () => this.o.onPick(q.sys, q.name); li.append(b); } else li.append(n, q.text); k.append(li); });
       this.host.after(k); }
     if (this.o.dims) this.makeDims(); this.kick();
   }
@@ -128,7 +134,7 @@ export class Viewer {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); const m = new THREE.LineBasicMaterial({ color: getComputedStyle(this.host).color, toneMapped: false }); this.dimG = new THREE.LineSegments(g, m); this.scene.add(this.dimG);
     for (const [t, p] of [[d.L.toFixed(3) + ' m', [0, y, z]], [d.W.toFixed(3) + ' m', [X, y, 0]], [d.H.toFixed(3) + ' m', [-x - 0.6, h0 + d.H / 2, d.W / 2]]]) { const s = document.createElement('span'); s.className = 'vdim'; s.textContent = t; this.lay.append(s); this.dimsEl.push({ s, p: new THREE.Vector3(...p) }); }
   }
-  resize() { if (!this.r) return; const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; const first = this.w !== w || this.h !== h; this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (first && this.model) { this.framed = false; this.frame(false); } this.kick(); }
+  resize() { if (!this.r) return; const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; const first = this.w !== w || this.h !== h; this.w = w; this.h = h; this.r.setSize(w, h, false); this.rim.uniforms.px.value.set(2.6 / w, 2.6 / h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (first && this.model) { this.framed = false; this.frame(false); } this.kick(); }
   kick() { if (!this.raf && !this.dead && this.r) this.raf = requestAnimationFrame(() => this.tick()); }
   tick() {
     this.raf = 0; if (this.dead || !this.vis) return; let go = false;
@@ -139,7 +145,7 @@ export class Viewer {
   place() {
     const W = this.w, H = this.h, v = new THREE.Vector3(), narrow = W <= 640; const pr = p => { v.copy(p).project(this.cam); return [(v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H]; };
     if (this.keyEl && this.keyEl.hidden !== !narrow) this.keyEl.hidden = !narrow;
-    const L = [], R = [], N = []; for (const q of this.labs || []) { const on = !this.iso || q.sys === this.iso; q.b.style.display = q.l.style.display = on && !narrow ? '' : 'none'; q.r.style.display = on ? '' : 'none'; q.t.style.display = on && narrow ? '' : 'none'; if (q.li) q.li.hidden = !on; if (!on) continue; const c = q.g.localToWorld(new THREE.Vector3(...q.g.userData.center)); [q.x, q.y] = pr(c); if (narrow) N.push(q); else (q.x < W / 2 ? L : R).push(q); }
+    const L = [], R = [], N = []; let num = 0; for (const q of this.labs || []) { const on = (this.iso ? q.sys === this.iso : !q.alone) && !(this.val.cut > 0.5 && CUT.test(q.name)); q.b.style.display = q.l.style.display = on && !narrow ? '' : 'none'; q.r.style.display = on ? '' : 'none'; q.t.style.display = on && narrow ? '' : 'none'; if (q.li) q.li.hidden = !on; if (!on) continue; if (q.no && q.n !== ++num) q.t.textContent = q.no.textContent = q.n = num; const c = q.g.localToWorld(new THREE.Vector3(...q.g.userData.center)); [q.x, q.y] = pr(c); if (narrow) N.push(q); else (q.x < W / 2 ? L : R).push(q); }
     // narrow: a numbered square on each part, nudged apart where two would overlap. They are not controls; the key list is.
     N.sort((a, b) => a.y - b.y); N.forEach((q, i) => { const x = Math.min(W - 12, Math.max(12, q.x)); let y = Math.min(H - 12, Math.max(12, q.y)); for (let j = 0; j < i; j++) if (Math.abs(N[j].mx - x) < 22 && Math.abs(N[j].my - y) < 22) y = N[j].my + 22; q.mx = x; q.my = y; q.r.setAttribute('width', 20); q.r.setAttribute('height', 20); q.r.setAttribute('x', x - 10); q.r.setAttribute('y', y - 10); q.t.setAttribute('x', x); q.t.setAttribute('y', y + 4.5); });
     const bal = (a, b) => { while (a.length > b.length + 1) { a.sort((p, q) => Math.abs(p.x - W / 2) - Math.abs(q.x - W / 2)); b.push(a.shift()); } }; bal(L, R); bal(R, L);

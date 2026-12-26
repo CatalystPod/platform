@@ -1,5 +1,13 @@
 /* Configure-and-preorder flow: additions to site.css. Everything is scoped under existing component classes. */
 
+/* ---- focused controls and errors stay clear of the sticky header, step bar, product view and footer ---- */
+html:has(.cfg){scroll-padding-block:170px 110px}
+@media(max-width:820px){
+ html:has(.cfg){scroll-padding-block:calc(min(38svh,340px) + 90px) 130px}
+ html:has(.cfg[data-step="3"]){scroll-padding-block:240px 130px}
+ html:has(.cfg:is([data-step="4"],[data-step="5"])){scroll-padding-block:90px 130px}
+}
+
 /* ---- shared small text button ("Change", "Start over", "Show cutaway") ---- */
 .chg{background:none;border:0;padding:6px 0;min-height:32px;color:inherit;font:inherit;font-size:14px;font-weight:560;text-decoration:underline;text-underline-offset:4px;cursor:pointer;white-space:nowrap}
 .chg:hover{text-decoration-thickness:2px}
@@ -58,15 +66,13 @@
 .pfoot .pprog,.pfoot .pstep{display:none}
 
 @media(max-width:820px){
- /* the model matters on steps 1 to 3; afterwards it becomes a short strip that scrolls away with the form */
+ /* the model matters on steps 1 to 3; on step 4 it is a short strip under the header. Review and submit have no controls that change it: there it scrolls away */
  .cfg[data-step="3"],.cfg[data-step="4"],.cfg[data-step="5"]{--sh:150px}
- .cfg[data-step="3"] .stage,.cfg[data-step="4"] .stage,.cfg[data-step="5"] .stage{position:relative;top:0}
+ .cfg[data-step="4"] .stage,.cfg[data-step="5"] .stage{position:relative;top:0}
  .cfg[data-step="3"] .stage-tools,.cfg[data-step="4"] .stage-tools,.cfg[data-step="5"] .stage-tools,.cfg[data-step="3"] #st-sub,.cfg[data-step="4"] #st-sub,.cfg[data-step="5"] #st-sub,.cfg[data-step="3"] #st-change,.cfg[data-step="4"] #st-change,.cfg[data-step="5"] #st-change{display:none}
  .cfg .stage-top>div{background:color-mix(in srgb,var(--bg) 86%,transparent);padding:4px 8px;margin:-4px -8px;max-width:calc(100% - 8px)}
- .cfg .stage-top h2{font-size:20px}
+ .cfg .stage-top :is(h2,.st-name){font-size:20px}
  .cfg .stage-top #st-change{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
- .cfg .opt input,.cfg .pbody .field input,.cfg .pbody .field select,.cfg .pbody .field textarea,.cfg .help,.cfg .stepper button{scroll-margin-block:calc(var(--sh) + 90px) 120px}
- .cfg[data-step="3"] .pbody .field input,.cfg[data-step="3"] .pbody .field select,.cfg[data-step="3"] .opt input,.cfg[data-step="5"] .pbody .field input,.cfg[data-step="5"] .pbody .field textarea{scroll-margin-block:90px 120px}
  .pfoot{flex-wrap:wrap;gap:8px 10px;padding-top:12px}
  .pfoot .pprog{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;position:absolute;left:0;right:0;top:-1px}
  .pfoot .pprog i{height:3px;background:#0d0e0f2e}.pfoot .pprog i.done{background:var(--black)}.pfoot .pprog i.now{background:var(--orange)}
@@ -81,7 +87,6 @@
 .vkey li{display:flex;gap:10px;align-items:center;min-height:44px;border-bottom:1px solid var(--line)}
 .vkey button{display:flex;gap:10px;align-items:center;width:100%;min-height:44px;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left}
 .vkey .n{flex:none;display:grid;place-items:center;width:20px;height:20px;background:var(--orange);color:#0d0e0f;font-size:12px;font-weight:700}
-@media(min-width:641px){.vkey{display:none}}
 
 /* ---- project brief dialog on phones: full screen, compact header, readable text ---- */
 dialog.brief .dlg-h [role=status]:empty{display:none}
@@ -96,3 +101,13 @@ dialog.brief.narrow .btext{display:grid;gap:10px;background:var(--paper);padding
 dialog.brief.narrow .btext h3{font-size:19px;margin-top:14px}
 dialog.brief.narrow .btext .sum div{grid-template-columns:minmax(0,1fr);gap:2px}
 dialog.brief.narrow .btext .src{display:block;font-weight:400}
+
+/* ---- low windows (a phone held sideways, a laptop at 200% zoom): only header and footer stay in place ---- */
+@media(max-height:520px){
+ .steps{position:static}
+ html:has(.cfg){scroll-padding-block:96px 110px}
+}
+@media(max-width:820px) and (max-height:520px){
+ .cfg .stage,.cfg[data-step] .stage{position:relative;top:0}
+ html:has(.cfg),html:has(.cfg[data-step]){scroll-padding-block:80px 110px}
+}

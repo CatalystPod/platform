@@ -10,7 +10,8 @@ float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(q);q=mat2(1.6,1.2,
 // o: how far a portrait plate sits above the bottom edge, so the product clears the buttons
 vec2 cover(vec2 u,float o){float a=res.x/res.y;if(ar<1.){vec2 q=a>ar?vec2(u.x,1.-(1.-u.y)*ar/a):vec2(u.x,u.y*ar/a-o);return (q-.5)/1.035+.5+mouse;} vec2 c=u-.5;if(a>ar)c.y*=ar/a;else{c.x*=a/ar;c.x+=(1.-a/ar)*.42;}return c/1.035+.5+mouse;}
 vec2 mir(vec2 u){return 1.-abs(1.-mod(u,2.));}
-vec3 T(sampler2D s,vec2 u,float o){vec2 c=cover(u,o);if(ar<1.)c.y=min(c.y,.994);return texture2D(s,mir(c)).rgb;}
+// portrait plates end below the top of a tall screen: fade their last rows into one even color instead of stretching them
+vec3 T(sampler2D s,vec2 u,float o){vec2 c=cover(u,o);if(ar>=1.)return texture2D(s,mir(c)).rgb;vec3 q=texture2D(s,mir(vec2(c.x,min(c.y,.994)))).rgb;if(c.y<.86)return q;vec3 m=vec3(0.);for(int i=0;i<8;i++)m+=texture2D(s,vec2((float(i)+.5)*.125,.994)).rgb;return mix(q,m*.125,smoothstep(.86,.994,c.y));}
 void main(){
  vec2 u=v; float A=res.x/res.y; vec3 c;
  if(p<=0.){
@@ -61,7 +62,7 @@ export function mountHero(root, onArrive) {
     ready = 0; const max = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     Object.keys(names).forEach((k, i) => {
       const im = plates.querySelectorAll('img')[i], up = () => {
-        if (dead || !im.naturalWidth) return; let src = im; if (im.naturalWidth > max) { src = document.createElement('canvas'); src.width = max; src.height = (max * im.naturalHeight) / im.naturalWidth; src.getContext('2d').drawImage(im, 0, 0, src.width, src.height); }
+        if (dead || !im.isConnected || !im.naturalWidth) return; let src = im; // a plate replaced after a turn of the screen no longer counts if (im.naturalWidth > max) { src = document.createElement('canvas'); src.width = max; src.height = (max * im.naturalHeight) / im.naturalWidth; src.getContext('2d').drawImage(im, 0, 0, src.width, src.height); }
         gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, (tex[k] ||= gl.createTexture())); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
         for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
         gl.uniform1i(U(k), i); gl.uniform1f(U('ar'), im.naturalWidth / im.naturalHeight); if (++ready === 3) { cv.style.opacity = 1; kick(); }

@@ -17,10 +17,10 @@ Open http://localhost:4173. Any static host works too.
 With the server running and Playwright installed:
 
 ```bash
-node tests/journey.mjs earth ocean space earth-m ocean-m space-m site motion
+node tests/journey.mjs earth ocean space earth-m ocean-m space-m site review motion
 ```
 
-The suite completes the preorder journey for each environment on desktop and phone (`-m`), checks validation, the PDF download and the confirmation page, and visits every route at three widths. Names can be run separately and in parallel.
+The suite completes the preorder journey for each environment on desktop and phone (`-m`), checks validation, the PDF download and the confirmation page, and visits every route at three widths. `review` keeps earlier review findings from coming back: starting points by industry, the header button on product pages, the menu and long project briefs. Names can be run separately and in parallel.
 
 ## Structure
 
@@ -77,7 +77,7 @@ Shots are defined in `heroes.py`, `studio.py` and `scenes.py`. Run one shot per 
 
 The products and scenes are original renderings. Two backgrounds use public data:
 
-- **Earth from orbit and from the Moon:** NOAA GOES-16 full-disk imagery, 16 March 2023, 14:30 UTC, from [NOAA open data on AWS](https://registry.opendata.aws/noaa-goes/).
+- **Earth from orbit and from the Moon:** NOAA GOES-16 full-disk imagery, 16 March 2023, 14:30 UTC, from [NOAA open data on AWS](https://registry.opendata.aws/noaa-goes/). Reprojected, recolored and combined with a computed atmosphere.
 - **Mountains:** elevation around Port Valdez, Alaska, from [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). 3DEP (formerly NED) and GMTED2010 terrain data courtesy of the U.S. Geological Survey. ETOPO1 terrain data from the U.S. National Oceanic and Atmospheric Administration. ArcticDEM terrain data created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691 and 1542736.
 
 ## Licenses

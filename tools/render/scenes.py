@@ -37,16 +37,17 @@ def lunar():
     """research concept: modules under regolith shielding"""
     import nature as T
     reset(84, *W, exposure=.05); surface('vacuum', dust=.6, dust_col='#5f5b57', dust_h=(.35, 1.9)); world('#000000', 0); cp, look, lens = (9.5, -14.5, 2.3), (0, 0, 2.2), 32; a = math.degrees(math.atan2(14.5, -9.5)); T.moon(cp, (a - 32, a + 32)); az = -128; dk = material('dark')
-    for i, x in enumerate((-4.4, 0, 4.4)): load('space1', hide=('radiator nadir', 'solar', 'battery', 'earth obs', 'radio', 'aft') + (('radiator', 'service', 'optical') if i != 1 else ()), loc=(x, 0, 1.35), led=10, swap={k: v for k, v in SPACE_SWAP.items() if v in ('mli', 'cells')})
+    for i, x in enumerate((-4.4, 0, 4.4)): load('space1', hide=('radiator nadir', 'solar', 'battery', 'earth obs', 'radio', 'aft') + (('radiator', 'service', 'optical', 'thermal loop') if i != 1 else ()), loc=(x, 0, 1.35), led=10, swap={k: v for k, v in SPACE_SWAP.items() if v in ('mli', 'cells')})
     cell, frame = material('cells'), material('titanium')
     for x, y, turn in ((5.0, 13.5, 52), (-16.5, 14.5, 16)):   # roll-out arrays turned toward the low sun
         z = float(T.moon_height(np.array([x]), np.array([y]))[0]); r = math.radians(az + 90 + turn); ux = Vector((math.cos(r), math.sin(r), 0)); rod((x, y, z - .3), (x, y, z + 6.3), .06, frame)
         for k in range(3): q = r + k * 2.09; rod((x, y, z + 1.1), (x + 1.1 * math.cos(q), y + 1.1 * math.sin(q), z - .05), .03, frame)
         for s in (-1, 1):
             c = Vector((x, y, z)) + ux * s * 1.08; me = bpy.data.meshes.new('blanket'); V = [c + ux * a_ + Vector((0, 0, b_)) for a_, b_ in ((-.92, 1.5), (.92, 1.5), (.92, 6.0), (-.92, 6.0))]; me.from_pydata([tuple(v) for v in V], [], [(0, 1, 2, 3)]); me.attributes.new('plane', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', [-.92, 0, 0, .92, 0, 0, .92, 4.5, 0, -.92, 4.5, 0]); me.materials.append(cell); bpy.context.collection.objects.link(bpy.data.objects.new('blanket', me))
-            for h_ in (1.5, 6.0): rod(c - ux * .98 + Vector((0, 0, h_)), c + ux * .98 + Vector((0, 0, h_)), .04, frame)
+            for h_ in (1.5, 6.0): rod(Vector((x, y, z + h_)), c + ux * s * .98 + Vector((0, 0, h_)), .04, frame)   # booms from the mast hold the blanket
+            for k in range(1, 8): rod(c - ux * .92 + Vector((0, 0, 1.5 + k * .5625)), c + ux * .92 + Vector((0, 0, 1.5 + k * .5625)), .011, frame)
         T.cable([(x, y - .2), (x - .8, y - 3), (x + .4, y - 6), (x * .6 + .3, 4.5), (x * .35, 2.6)], .028, dk, T.moon_height)
-    o, d = T.earth_disc(H.EARTH, (math.cos(math.radians(a + 13)) * .97, math.sin(math.radians(a + 13)) * .97, .150), gain=2.1); o.location = Vector(cp) + Vector(d) * 5000; o.rotation_euler = (-Vector(d)).to_track_quat('Z', 'Y').to_euler()
+    o, d = T.earth_disc(H.EARTH, (math.cos(math.radians(a + 13)) * .97, math.sin(math.radians(a + 13)) * .97, .150), gain=2.3, sun=(11, az)); o.location = Vector(cp) + Vector(d) * 5000; o.rotation_euler = (-Vector(d)).to_track_quat('Z', 'Y').to_euler()
     sun(math.radians(11), math.radians(az), 7.6, '#fff9f0', .53); cam(cp, look, lens, shift=(0, -.085)); render('lunar', bloom=.03)   # room for a heading below the modules
 def lower():
     """the vessel on its way down, under a two-leg sling"""
@@ -59,8 +60,10 @@ def lower():
 def ocean_detail(): H.L_ = W; H.ocean(0, 'ocean-detail', ((7.6, -4.9, 2.2), (2.2, 0, 2.3), 36), 64, rov=((5.2, -1.9, 4.3), 3.5), key=260, surf=dict(foul=.5), lamps=(((9.6, -8.0, 5.6), (2.4, 0, 1.9), 2300),))
 def space_wide(): H.L_ = W; H.space(0, 'space-wide', 'space5', ((17, -21, 6), (.5, 0, .2), 34), 80, att=(26, -8, -12), nadir=(19, -72), heading=5)
 def space_detail(): H.L_ = W; H.space(0, 'space-detail', 'space', ((7.2, -4.6, 1.5), (2.7, .1, -.05), 42), 80, att=(14, -4, 4), nadir=(22, -68), heading=335)
-def macro(name, cp, look, lens, hide, dof, geo='earth20', led=9, k=1.0, f=2.0, samples=90):
-    reset(samples, *W, exposure=.1); world('#efece4', .55); S.cyc('#efece4'); S.lights(k=k); load(geo, hide=hide, led=led, swap={('dry cooling', 'titanium'): 'graphite2'} if 'dry' not in hide else None); area((0, -3.4, 2.6), (0, .4, 1), 1.6, 60, '#ffe6c8'); cam(cp, look, lens, dof=dof, f=f); render(name)
+def macro(name, cp, look, lens, hide, dof, geo='earth20', led=9, k=1.0, f=2.0, samples=90, unseen=('frame', 'service end')):
+    reset(samples, *W, exposure=.1); world('#efece4', .55); S.cyc('#efece4'); S.lights(k=k); load(geo, hide=hide, led=led, swap={('dry cooling', 'titanium'): 'graphite2'} if 'dry' not in hide else None); area((0, -3.4, 2.6), (0, .4, 1), 1.6, 60, '#ffe6c8')
+    for o in bpy.data.objects: o.visible_glossy = o.get('part') not in unseen   # parts outside the picture that would mirror in the tank glass
+    cam(cp, look, lens, dof=dof, f=f); render(name)
 OPEN = ('front wall', 'door', 'roof', 'dry', 'communications')
 SHOTS = {'campus': campus, 'station': station, 'lunar': lunar, 'lower': lower, 'ocean-detail': ocean_detail, 'space-wide': space_wide, 'space-detail': space_detail,
  'tanks': lambda: macro('detail-tanks', (1.35, -1.75, 2.05), (-.15, .42, 1.12), 34, OPEN, 2.0),
