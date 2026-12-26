@@ -45,7 +45,7 @@ export const deployment = {
   mount(root) {
     const l = $$('.checks input', root), SAME = [['power', 2], ['net', 3], ['road', 1], ['pad', 0], ['sec', 6]], d = state.dep.earth; for (const [k, i] of SAME) l[i].checked = d.infra.includes(k); // five lines are the configurator's own question
     const show = () => { const m = CHECK.filter((_, i) => !l[i].checked), n = 8 - m.length; $('#c-n', root).textContent = `${n} of 8`; $('#c-m', root).style.width = n * 12.5 + '%'; $('#c-t', root).textContent = n === 8 ? 'The basics are covered. A site survey confirms the details.' : 'Still to arrange: ' + m.map(x => x[0].toLowerCase()).join(', ') + '.'; };
-    root.addEventListener('change', () => { d.infra = SAME.filter(([, i]) => l[i].checked).map(([k]) => k); persist(); show(); }); show();
+    root.addEventListener('change', () => { const on = SAME.filter(([, i]) => l[i].checked).map(([k]) => k); d.infra = on.length || !d.infra.includes('none') ? on : ['none']; persist(); show(); }); show();
   },
 };
 

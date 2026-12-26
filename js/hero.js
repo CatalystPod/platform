@@ -62,7 +62,8 @@ export function mountHero(root, onArrive) {
     ready = 0; const max = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     Object.keys(names).forEach((k, i) => {
       const im = plates.querySelectorAll('img')[i], up = () => {
-        if (dead || !im.isConnected || !im.naturalWidth) return; let src = im; // a plate replaced after a turn of the screen no longer counts if (im.naturalWidth > max) { src = document.createElement('canvas'); src.width = max; src.height = (max * im.naturalHeight) / im.naturalWidth; src.getContext('2d').drawImage(im, 0, 0, src.width, src.height); }
+        if (dead || !im.isConnected || !im.naturalWidth) return; // a plate replaced after a turn of the screen no longer counts
+        let src = im; if (im.naturalWidth > max) { src = document.createElement('canvas'); src.width = max; src.height = (max * im.naturalHeight) / im.naturalWidth; src.getContext('2d').drawImage(im, 0, 0, src.width, src.height); }
         gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, (tex[k] ||= gl.createTexture())); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
         for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
         gl.uniform1i(U(k), i); gl.uniform1f(U('ar'), im.naturalWidth / im.naturalHeight); if (++ready === 3) { cv.style.opacity = 1; kick(); }

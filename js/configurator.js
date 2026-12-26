@@ -27,7 +27,7 @@ export function startFrom(v, app, answers) {
 
 export function page(arg) {
   if (ENVS[arg]) { if (state.env !== arg) { switchEnv(arg); state.step = 1; } if (state.step === 0) state.step = 1; state.max = Math.max(state.max, state.step); }
-  else if (arg === 'research' && !research()) state.step = 0; // from the research page: choose Ocean or Space, or carry on with one of them
+  else if (arg === 'research' && !research()) { if (state.env) state.maxBy[state.env] = state.max; state.env = ''; state.step = state.max = 0; state.ret = null; } // from the research page: choose Ocean or Space, or carry on with one of them
   return `<div class="cfg" data-step="${state.step}"><section class="stage" aria-label="Product visualization"><div class="stage-top"><div><p class="st-name" id="st-name"></p><p class="small" id="st-sub"></p><p class="small" id="st-change"><span aria-live="polite"></span></p></div></div><div id="cfg-view"></div><div class="stage-tools" id="cfg-tools"></div></section>
   <section class="panel" aria-label="Configurator"><nav class="steps" aria-label="Configuration steps"><ol>${STEPS.map((s, i) => `<li><button type="button" data-go="${i}" aria-label="Step ${i + 1}: ${stepShort(i)}. ${stepName(i)}"><i></i><span class="stl">${stepShort(i)}</span></button></li>`).join('')}</ol><p id="st-now"></p></nav><form class="pbody" id="cfg-body" novalidate></form><div class="pfoot" id="cfg-foot"></div></section></div>`;
 }
