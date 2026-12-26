@@ -4,13 +4,39 @@ Interactive prototype of the Catalyst Pod site: three product environments, a li
 
 ## Run
 
-There is no build step.
+The site runs straight from the source files.
 
 ```bash
 node tools/serve.mjs 4173
 ```
 
-Open http://localhost:4173. Any static host works too.
+Open http://localhost:4173.
+
+## Deploy on Cloudflare Pages
+
+`npm run build` copies the website, and nothing else, to `dist`. Any static host can serve that folder.
+
+Connect this repository once:
+
+1. In the Cloudflare dashboard, open **Workers & Pages** and select **Create application**.
+2. Follow the link at the bottom of the page to Cloudflare Pages, then select **Import an existing Git repository** and choose this repository.
+3. Enter these settings and select **Save and Deploy**.
+
+| Setting | Value |
+| --- | --- |
+| Project name | `catalystpod` |
+| Production branch | The branch that should be live |
+| Framework preset | None |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+
+After that, every push to the production branch goes live, and every other branch gets its own preview address. Add your domain in the project, under **Custom domains**.
+
+To preview the result on Cloudflare's runtime:
+
+```bash
+npm run build && npx wrangler pages dev dist
+```
 
 ## Test
 
@@ -27,6 +53,7 @@ The suite completes the preorder journey for each environment on desktop and pho
 | Path | Purpose |
 | --- | --- |
 | `js/app.js` | Router, header, menus, footer |
+| `404.html` | Page shown for unknown addresses |
 | `js/pages/` | Page content |
 | `js/hero.js` | Home page travel between seabed, surface and orbit |
 | `js/models.js` | Parametric product models, shared by the site and the renders |
@@ -36,6 +63,7 @@ The suite completes the preorder journey for each environment on desktop and pho
 | `js/commerce.js` | Quotation, order and payment adapter |
 | `css/site.css` | Design tokens and components |
 | `css/ux-pages.css`, `css/ux-flow.css` | Page, navigation and configurator refinements |
+| `tools/build.mjs` | Copies the website to `dist` for hosting |
 | `tools/render/` | Blender pipeline for the still images |
 
 ## Before launch
